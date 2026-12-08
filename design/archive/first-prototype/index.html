@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HN Digest Prototype</title>
+<meta name="claude:search" content="Clickable design prototype of HN Digest, a website that lists Hacker News stories with AI-written digests. A list page shows each story with points, comments and a short digest; a detail page shows a longer summary, what the comment thread discusses and links to the original article and thread. Also shows a newsletter signup with daily or weekly choice and its error and confirmation states, an unsubscribe page, and the newsletter email itself listing top stories with AI digests. Light and dark themes, desktop and phone layouts. Sample content only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Roboto:wght@400;500;700&display=swap">
+<style>
+/* Layout idea: one calm reading column. List = stacked story rows. Detail = article column + sticky sources card (stacks under 860px of the site's own width). */
+:root{
+  --bg:#faf8f5; --surface:#ffffff; --ink:#1d1b18; --muted:#5f5a53; --line:#e6e1d9;
+  --accent:#b8400a; --accent-soft:#fbeadf; --accent-ink:#8a2f05; --focus:#1a56db;
+  --display:'Newsreader',Georgia,'Times New Roman',serif;
+  --body:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141311; --surface:#1d1b19; --ink:#efebe5; --muted:#a8a199; --line:#34312d;
+  --accent:#ff9a5c; --accent-soft:#33241a; --accent-ink:#ffbf99; --focus:#8fb4ff; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#141311; --surface:#1d1b19; --ink:#efebe5; --muted:#a8a199; --line:#34312d;
+  --accent:#ff9a5c; --accent-soft:#33241a; --accent-ink:#ffbf99; --focus:#8fb4ff; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* prototype controls (not part of the site) */
+.proto{position:sticky;top:0;z-index:20;background:var(--ink);color:var(--bg);font-size:13px}
+.proto-in{max-width:1100px;margin:0 auto;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.proto b{font-weight:500;opacity:.8;margin-right:auto}
+.seg{display:inline-flex;border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--bg);padding:6px 12px;min-height:36px;transition:background .18s}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--ink)}
+.seg button:hover:not([aria-pressed="true"]){background:color-mix(in srgb,var(--bg) 18%,transparent)}
+
+.stage{padding:0}
+body.phone .stage{padding:24px 0 48px;background:color-mix(in srgb,var(--ink) 8%,var(--bg))}
+body.phone .site{width:390px;max-width:100%;margin:0 auto;border:1px solid var(--line);border-radius:28px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.14)}
+.site{container-type:inline-size;background:var(--bg);min-height:100vh}
+body.phone .site{min-height:780px}
+
+/* site */
+.hdr{border-bottom:1px solid var(--line);background:var(--bg)}
+.hdr-in{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-weight:600;font-size:22px;letter-spacing:-.01em}
+.logo i{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:6px;background:var(--accent);color:#fff;font:700 15px var(--body);font-style:normal}
+:root[data-theme="dark"] .logo i{color:#1d1209}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo i{color:#1d1209}}
+.hdr .tag{margin-left:auto;font-size:14px;color:var(--muted)}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 56px}
+.sample{background:var(--accent-soft);color:var(--accent-ink);font-size:13px;padding:8px 14px;border-radius:8px;margin:0 0 24px}
+
+.pagehead{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.pagehead h1{font-family:var(--display);font-weight:500;font-size:34px;line-height:1.15;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.fresh{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#2e8f4f}
+.list{list-style:none;margin:0;padding:0;max-width:760px}
+.item{border-top:1px solid var(--line);padding:22px 0}
+.item:first-child{border-top:0}
+.item h2{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.28;margin:0 0 6px;text-wrap:balance}
+.item h2 a{text-decoration:none}
+.item h2 a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--muted)}
+.meta .dom{color:var(--accent-ink)}
+.meta svg{vertical-align:-3px;margin-right:4px}
+.digest{margin:10px 0 10px;font-size:16.5px;max-width:64ch}
+.ailabel{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;letter-spacing:.03em;padding:2px 9px;margin-right:8px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink);vertical-align:1px;white-space:nowrap}
+.aibar{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);color:var(--accent-ink);border-radius:10px;padding:10px 14px;font-size:14px;margin-top:16px;max-width:64ch}
+.aibar svg{flex:none;margin-top:3px}
+.more{font-size:14.5px;font-weight:500;color:var(--accent-ink);text-decoration:none;display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.more:hover{text-decoration:underline}
+.foot{max-width:760px;margin-top:8px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+
+/* detail */
+.crumb{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--muted);text-decoration:none;font-size:14.5px}
+.crumb:hover{color:var(--ink)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.detail h1{font-family:var(--display);font-weight:600;font-size:32px;line-height:1.18;letter-spacing:-.015em;margin:4px 0 10px;text-wrap:balance}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink);letter-spacing:.02em}
+.sect{margin-top:34px}
+.sect h2 .ailabel{font-family:var(--body);margin-left:6px}
+.sect h2{font-family:var(--display);font-weight:600;font-size:23px;margin:0 0 4px;letter-spacing:-.005em}
+.sect .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+.prose{max-width:64ch;font-size:17px}
+.prose p{margin:0 0 14px}
+.keys{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;max-width:64ch}
+.keys li{position:relative;padding-left:22px;font-size:17px}
+.keys li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--accent)}
+.theme{border-top:1px solid var(--line);padding:16px 0;max-width:64ch}
+.theme:first-of-type{border-top:0}
+.theme h3{font-size:16.5px;font-weight:700;margin:0 0 4px}
+.theme p{margin:0;font-size:16.5px}
+.versus{display:grid;grid-template-columns:1fr;gap:12px;max-width:760px}
+.side{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.side small{display:block;font-size:12.5px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.side p{margin:0;font-size:16px}
+.src{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.src dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14.5px}
+.src dt{color:var(--muted)} .src dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:500;font-size:15px;border:1px solid var(--line);background:var(--surface);transition:border-color .18s,background .18s}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#1d1209}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#1d1209}}
+.btn.primary:hover{filter:brightness(1.07)}
+.disc{font-size:13px;color:var(--muted);margin:0}
+.pn{display:grid;grid-template-columns:1fr;gap:10px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);max-width:760px}
+.pn a{text-decoration:none;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-height:44px}
+.pn a:hover{border-color:var(--accent)}
+.pn small{display:block;color:var(--muted);font-size:12.5px}
+.pn span{font-family:var(--display);font-weight:600;font-size:16.5px;line-height:1.3;display:block}
+
+@container (min-width:560px){
+  .pagehead h1{font-size:42px}
+  .detail h1{font-size:40px}
+  .versus{grid-template-columns:1fr 1fr}
+  .pn{grid-template-columns:1fr 1fr}
+  .item h2{font-size:24px}
+}
+@container (min-width:880px){
+  .dgrid{grid-template-columns:minmax(0,1fr) 280px;gap:48px;align-items:start}
+  .src{position:sticky;top:64px}
+  .src-top{display:none}
+  .wrap{padding-top:36px}
+}
+@container (max-width:879px){ .src-side{display:none} }
+/* newsletter: signup card (list + detail), subscribe page, unsubscribe page, and the email itself (prototype view) */
+:root{--err:#b42318;--err-soft:#fdecea;--ok:#2e7d4f;--ok-soft:#e3f3e8;--on-accent:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--err:#ff8a80;--err-soft:#3a1c1a;--ok:#7fd49c;--ok-soft:#18291f;--on-accent:#1d1209}}
+:root[data-theme="dark"]{--err:#ff8a80;--err-soft:#3a1c1a;--ok:#7fd49c;--ok-soft:#18291f;--on-accent:#1d1209}
+.hide{display:none!important}
+.hsub{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);text-decoration:none;font-size:14px;font-weight:500;background:var(--surface);white-space:nowrap;transition:border-color .18s}
+.hsub:hover{border-color:var(--accent)}
+.nl{max-width:760px;margin:36px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px}
+.nl h2{font-family:var(--display);font-weight:600;font-size:26px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.nl .lede{color:var(--muted);margin:0 0 18px;max-width:58ch}
+.nl .lede a{color:var(--accent-ink);font-weight:500}
+.nlf{display:flex;flex-direction:column;gap:16px}
+.nlf fieldset{border:0;margin:0;padding:0;min-width:0}
+.nlf legend,.nlf .l{font-size:14px;font-weight:500;margin-bottom:8px;display:block;padding:0}
+.freq{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--bg);transition:border-color .18s,background .18s}
+.opt:hover{border-color:var(--accent)}
+.opt input{margin:3px 0 0;width:18px;height:18px;accent-color:var(--accent);flex:none}
+.opt b{display:block;font-weight:500}
+.opt small{display:block;font-size:14px;color:var(--muted);line-height:1.45}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt:has(input:checked) small{color:var(--accent-ink)}
+.row{display:flex;flex-direction:column;gap:10px}
+.inp{width:100%;min-height:48px;font:16px var(--body);padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.inp::placeholder{color:var(--muted)}
+.inp[aria-invalid="true"]{border-color:var(--err);box-shadow:0 0 0 1px var(--err)}
+.row .btn{min-width:150px;font-size:16px}
+.btn[disabled]{opacity:.75;cursor:progress}
+.msg{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;margin:8px 0 0}
+.msg svg{flex:none;margin-top:3px}
+.msg.err{color:var(--err)} .msg.ok{color:var(--ok);margin:0}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--err-soft);color:var(--err);font-size:14.5px}
+.alert svg{flex:none;margin-top:3px}
+.fine{font-size:13px;color:var(--muted);margin:0}
+.done{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.tick{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok);flex:none}
+.done h3{font-family:var(--display);font-size:24px;font-weight:600;margin:0}
+.done p{margin:0;max-width:56ch}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;font-size:inherit;min-height:32px}
+.ptitle{font-family:var(--display);font-weight:500;font-size:34px;line-height:1.12;letter-spacing:-.015em;margin:4px 0 10px;text-wrap:balance}
+.lede2{font-size:17.5px;max-width:56ch;margin:0 0 20px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.nl.flat{margin-top:0}
+.peek{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.peek h2{font-family:var(--display);font-size:21px;font-weight:600;margin:0}
+.keys.small{gap:8px} .keys.small li{font-size:15.5px}
+.mini{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg);font-size:14px}
+.mini .mt{font-family:var(--display);font-weight:600;font-size:16.5px;line-height:1.3;margin:8px 0 6px}
+.mini p{margin:0}
+.mini .mh{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12.5px;padding-bottom:8px;border-bottom:2px solid var(--accent)}
+.center{max-width:580px;margin:12px auto 0}
+.center .nl{margin:0;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.center p{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.acts .btn{flex:1 1 200px}
+/* email view */
+.site.mailmode .hdr{display:none}
+.site.mailmode{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.inbox{max-width:680px;margin:0 auto}
+.envelope{padding:0 0 16px}
+.erow{display:flex;gap:12px;align-items:center;font-size:14px;line-height:1.4}
+.av{width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700;flex:none}
+.mut{color:var(--muted)}
+.subj{font-family:var(--body);font-size:20px;font-weight:500;margin:14px 0 4px;line-height:1.3;text-wrap:balance}
+.pre{font-size:14px;margin:0}
+.mail{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:32px 40px}
+.mhd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;padding-bottom:16px;border-bottom:2px solid var(--accent)}
+.logo.sm{font-size:19px}.logo.sm i{width:24px;height:24px;font-size:13px;color:var(--on-accent)}
+.mh1{font-family:var(--display);font-weight:500;font-size:32px;line-height:1.15;margin:22px 0 8px;letter-spacing:-.01em}
+.mintro{margin:0;color:var(--muted)}
+.mail .aibar{margin:16px 0 8px;max-width:none}
+.ms{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:22px 0;border-top:1px solid var(--line)}
+.mail .aibar+.ms{border-top:0}
+.rank{font-family:var(--display);font-size:28px;line-height:1.05;color:var(--accent);font-weight:500}
+.ms h3{font-family:var(--display);font-weight:600;font-size:21px;line-height:1.28;margin:0 0 4px;text-wrap:balance}
+.ms h3 a{text-decoration:none}.ms h3 a:hover{text-decoration:underline;color:var(--accent)}
+.mmeta{font-size:13.5px;color:var(--muted);margin:0 0 10px}
+.mdig{margin:0 0 8px;font-size:16px}
+.mood{margin:0 0 12px;font-size:14.5px;color:var(--muted)}
+.mood b{color:var(--ink);font-weight:500}
+.mlinks{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:0;font-size:14.5px}
+.mlinks a{color:var(--accent-ink);font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.mlinks .mbtn{background:var(--accent);color:var(--on-accent);border-radius:8px;padding:0 16px;text-decoration:none}
+.also{border-top:1px solid var(--line);padding-top:20px}
+.also h3{font-family:var(--display);font-size:19px;margin:0 0 6px;font-weight:600}
+.also ul{list-style:none;margin:0;padding:0}
+.also li{padding:10px 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:2px}
+.also li:first-child{border-top:0}
+.also li>a{font-weight:500;text-decoration:none}.also li>a:hover{text-decoration:underline}
+.also span{font-size:13.5px;color:var(--muted)}.also span a{color:var(--accent-ink)}
+.mcta{margin:24px 0 0}.mcta .btn{display:inline-flex}
+.mfoot{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.mfoot p{margin:0 0 10px}
+.flinks{display:flex;flex-wrap:wrap;gap:0 16px}
+.flinks a{color:var(--ink);font-weight:500;min-height:36px;display:inline-flex;align-items:center}
+.addr{font-style:italic}
+@container (max-width:559px){
+  .hdr .tag{display:none}.hsub{margin-left:auto}
+  .site.mailmode .wrap{padding-inline:0}
+  .site.mailmode .sample,.envelope{margin-inline:16px}
+  .mail{padding:22px 18px;border-radius:0;border-inline:0}
+  .ms{grid-template-columns:minmax(0,1fr);gap:4px}.rank{font-size:22px}.mh1{font-size:27px}.subj{font-size:18px}
+}
+@container (min-width:560px){.freq{grid-template-columns:1fr 1fr}.row{flex-direction:row;align-items:flex-start}.row .inp{flex:1}.nl{padding:28px 32px}}
+@container (min-width:880px){.sgrid{grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}.ptitle{font-size:44px}.peek{position:sticky;top:64px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="proto" role="region" aria-label="Prototype controls">
+  <div class="proto-in">
+    <b>Prototype controls</b>
+    <div class="seg" role="group" aria-label="Layout"><button id="bd" aria-pressed="true">Desktop</button><button id="bp" aria-pressed="false">Phone</button></div>
+    <div class="seg" role="group" aria-label="Theme"><button id="tl" aria-pressed="false">Light</button><button id="ta" aria-pressed="true">Auto</button><button id="td" aria-pressed="false">Dark</button></div>
+    <div class="seg" role="group" aria-label="View"><button id="vs" aria-pressed="true">Site</button><button id="ve" aria-pressed="false">Email</button></div>
+    <div class="seg" role="group" aria-label="Signup form state" id="fseg"><button data-f="idle" aria-pressed="true">Form</button><button data-f="invalid" aria-pressed="false">Error</button><button data-f="failed" aria-pressed="false">Server error</button><button data-f="done" aria-pressed="false">Confirmed</button></div>
+    <div class="seg hide" role="group" aria-label="Email edition" id="eseg"><button data-e="daily" aria-pressed="true">Daily</button><button data-e="weekly" aria-pressed="false">Weekly</button></div>
+  </div>
+</div>
+<div class="stage"><div class="site" id="site">
+  <header class="hdr"><div class="hdr-in">
+    <a class="logo" href="#top"><i aria-hidden="true">D</i>HN Digest</a>
+    <span class="tag">Hacker News, summarised</span>
+    <a class="hsub" href="#subscribe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Newsletter</a>
+  </div></header>
+  <main class="wrap" id="app"></main>
+</div></div>
+<script>
+const STORIES = [
+{id:1,title:"A small team's year of running Postgres on a single box",domain:"tidepool.dev",pts:842,cmts:317,age:"3h",
+ digest:"A four-person startup explains why it kept one well-tuned Postgres server instead of moving to a managed cluster, and what it measured along the way. Backups, failover drills and boring monitoring did most of the work.",
+ summary:["The team served about 9,000 requests per second from one 32-core machine with NVMe storage, at roughly a tenth of the quoted cost of a managed cluster.","They rely on continuous WAL archiving and a monthly restore drill. The post says the drill, not the hardware, is what makes the setup trustworthy.","Connection pooling and a strict rule against long transactions removed most of the performance problems they had in year one.","The author is clear that this works for their size. They list three triggers that would push them to a managed or multi-node setup."],
+ long:"The article is a retrospective, written as a list of decisions and what each one cost. Early on, the team tried a managed cluster and found that most of the bill went to capacity they never used. They moved to a single dedicated server with a warm standby in another data centre. Most of the write-up covers operations: how backups are verified, how they rehearse a failover, and which dashboards they actually look at. The closing section is a checklist of signals, such as sustained replication lag and a growing write-heavy workload, that would make them revisit the decision.",
+ tone:"Mostly positive, with a long argument about risk",
+ themes:[["Operational discipline matters more than the platform","Several commenters said the restore drill was the most useful idea in the post, and that many teams with managed databases have never tested a restore. A few people shared how they schedule drills."],["Cost comparisons depend on who is on call","People with experience at larger companies pointed out that the savings shrink once an engineer's on-call time is counted. A smaller group said that cost is also real for a team that would otherwise pay for idle capacity."],["Pooling and long transactions","Commenters agreed these are the most common causes of Postgres trouble and traded advice on tooling and timeouts."]],
+ splits:[["Single server is a reasonable default","Simplicity and low cost beat theoretical scale for most products. The failure modes are known and testable."],["It is a risk the post understates","One region and one team member who understands the setup is fragile. Managed services buy you someone else's pager."]]},
+{id:2,title:"The long road to a memory-safe Linux driver stack",domain:"kernelnotes.org",pts:611,cmts:402,age:"5h",
+ digest:"A maintainer reviews two years of Rust in the kernel's driver subsystems. Bugs in new drivers dropped, but build complexity and unclear ownership slowed some reviews.",
+ summary:["New drivers written in Rust showed noticeably fewer memory bugs in review, according to the maintainers' own tracking.","Most friction comes from binding code between C and Rust, which needs maintainers who understand both.","Several subsystems still have no policy on who reviews Rust patches, which delays merges.","The author proposes shared review guidelines and a small set of reference drivers."],
+ long:"The piece is a progress report rather than an argument for or against the language. It describes which subsystems accepted Rust code, what the review load looks like, and where the toolchain still causes trouble for distributions. The author separates problems that are technical, such as unstable compiler features, from those that are social, such as who signs off on a change. The proposal at the end is deliberately modest: write guidelines, pick reference drivers, and measure again in a year.",
+ tone:"Mixed, with detailed technical replies",
+ themes:[["Fewer bugs, but who is counting?","Some commenters wanted the bug-rate claim backed by public data. Others who work on kernel code said the review experience matches what the post describes."],["The binding layer is the real cost","Several people said the hard part is safe wrappers around C interfaces, not the drivers themselves."],["Toolchain and distribution concerns","A few distribution maintainers described the difficulty of pinning compiler versions for kernel builds."]],
+ splits:[["Gradual adoption is working","New code in a safer language is the pragmatic path and the numbers, though early, point the right way."],["The maintenance burden is being hidden","Two languages in one tree raise the bar for every contributor, and the benefits are concentrated in a few drivers."]]},
+{id:3,title:"Show: a spreadsheet that runs entirely in the browser's WebAssembly runtime",domain:"gridsmith.app",pts:529,cmts:188,age:"4h",
+ digest:"A solo developer shows a spreadsheet with a formula engine compiled to WebAssembly. It handles a million rows locally and works offline, but collaboration is not built yet.",
+ summary:["The formula engine is written in Rust and compiled to WebAssembly, with no server involved in calculation.","A million-row sheet opens in under two seconds in the author's benchmarks on a mid-range laptop.","Files are saved in an open format, and the project is source-available.","Real-time collaboration and charts are listed as the next two milestones."],
+ long:"This is a launch post with a demo link and a short technical write-up. The author explains the dependency graph used to recalculate only the cells that changed, and why they chose columnar storage. Limits are stated up front: no pivot tables, a partial function library, and no mobile layout yet. The project accepts contributions and lists its open formula-compatibility gaps.",
+ tone:"Warm and encouraging, with feature requests",
+ themes:[["Performance impressions","Commenters who tried the demo reported fast scrolling on large sheets. A few found slowdowns when pasting very large ranges."],["Compatibility with existing spreadsheets","Many asked how closely formulas match the major desktop spreadsheets. The author replied with the current gap list."],["Licensing","A handful of people asked for a clearer license, since source-available is different from open source."]],
+ splits:[["Local-first is the right direction","Privacy and offline use matter, and a browser-only tool is easy to adopt."],["Another spreadsheet is a hard sell","Without collaboration and compatibility, teams will not switch, however fast the engine is."]]},
+{id:4,title:"Why our batteries last longer in the cold than the datasheet says",domain:"coldcell.io",pts:455,cmts:96,age:"7h",
+ digest:"A hardware engineer shares winter test data showing a lithium cell outperforming its datasheet at low temperature, then explains where the datasheet is conservative and where it is not.",
+ summary:["Cells tested at minus ten degrees delivered about 85% of room-temperature capacity, above the datasheet's figure.","The gap comes from the test current: datasheets assume a higher discharge rate than most devices use.","At high discharge rates the cells did match the datasheet, so the advice depends on the load.","The author publishes the raw logs and test rig description."],
+ long:"The author set out to explain field reports from a sensor deployment that outlasted its predicted battery life. A controlled chamber test reproduced the effect. The article walks through discharge curves at three currents and three temperatures, and concludes that datasheet numbers are worst-case for a specific load, not a general property of the cell.",
+ tone:"Curious and technical",
+ themes:[["Datasheets are specific to a test condition","Commenters with hardware experience agreed, and shared other cases where a datasheet figure surprised them."],["Measurement method","A few asked about thermal equilibrium and cell aging in the test. The author answered in the thread."],["Safety","Some cautioned that charging at low temperature is a different matter and can damage cells."]],
+ splits:[["Datasheets are honest if you read them","The conditions are printed and the limits are clearly worst-case."],["Datasheets mislead non-experts","Headline numbers are easy to misread and vendors have little reason to clarify."]]},
+{id:5,title:"I replaced my to-do app with a plain text file for a year",domain:"quietdesk.blog",pts:398,cmts:274,age:"6h",
+ digest:"A personal essay on dropping task apps for one text file and a weekly review. The author finished fewer tasks but felt less anxious, and says the trade was worth it.",
+ summary:["The system is a single file with three headings: today, this week and someday.","A weekly review replaces notifications, reminders and project views.","Completed tasks per week fell by about a quarter, according to the author's rough count.","The author says choosing what not to do became easier when the list was short enough to read in one glance."],
+ long:"This is a reflective piece without a technical angle. The author describes earlier years of switching between apps and the maintenance each one needed. The text file removed the maintenance. The second half covers what was lost, such as recurring tasks and shared lists with a partner, and how they handled those separately.",
+ tone:"Friendly, with many personal anecdotes",
+ themes:[["Tools matter less than the habit","Most commenters said their own system, in any tool, works because of a regular review."],["Where plain text breaks down","People with recurring or shared tasks said a file is not enough for them, and described hybrids."],["Anxiety and long lists","Several shared that shortening the list helped more than any app feature."]],
+ splits:[["Simple wins","Every extra feature is something to maintain, and a short list forces real choices."],["It does not scale to a team","Anything with deadlines, other people or dependencies needs more structure."]]},
+{id:6,title:"A closer look at how CDNs cache and why purges lag",domain:"edgecases.net",pts:344,cmts:121,age:"9h",
+ digest:"An explainer on why cache purges across a global CDN take seconds, not milliseconds, with notes on soft purges, surrogate keys and how to design pages that tolerate staleness.",
+ summary:["Purge requests fan out through regional tiers, so the last location can take several seconds to clear.","Soft purge marks content stale and serves it while fetching a fresh copy, which hides most of the delay.","Surrogate keys let you purge by group, such as every page that mentions one product.","The author recommends designing pages so that brief staleness is harmless."],
+ long:"The post is a tutorial with diagrams and a few real timing measurements from three providers. It describes the path of a purge request and why consistency across hundreds of locations is a trade-off, not a bug. A closing section lists practical rules, such as using short time-to-live values on pages that change often.",
+ tone:"Helpful, with corrections and extra tips",
+ themes:[["Provider differences","Commenters compared purge times across services and noted that published guarantees differ."],["Stale-while-revalidate","Several said it is underused and solves most user-visible problems."],["Cache keys and cookies","Some described subtle bugs from cookies and headers changing the cache key."]],
+ splits:[["Treat staleness as normal","Design for it and stop chasing instant global purges."],["Some content must be exact","Prices, legal notices and revoked content cannot wait seconds."]]},
+{id:7,title:"Court rules that a recipe site's scraping terms are unenforceable",domain:"lawandtech.news",pts:301,cmts:356,age:"2h",
+ digest:"A court has held that a recipe publisher cannot enforce a terms-of-service ban on automated reading of public pages. The ruling is narrow, but it may affect how sites restrict crawlers.",
+ summary:["The court found the terms were not binding on visitors who never created an account.","It did not address copyright claims, which remain open.","Legal commentators describe the decision as limited to public pages and one jurisdiction.","The publisher has said it will consider an appeal."],
+ long:"The article summarises the ruling and quotes the opinion at length. It places the case among earlier decisions about automated access, and lists what the court did not decide. The author reminds readers that this is a lower-court ruling and may be overturned.",
+ tone:"Heated, with many people citing earlier cases",
+ themes:[["Narrow ruling, wide reactions","Several commenters stressed that the decision is limited, and that copyright and contract questions remain."],["Impact on AI training data","Many linked the case to the debate about collecting web text for model training. Opinions varied widely."],["What publishers can do instead","Some suggested technical measures and licensing, since terms alone are weak."]],
+ splits:[["Public means public","If a page is served to anyone, reading it automatically should not need permission."],["Publishers need protection","Free access does not mean free reuse, and costs fall on the site."]]},
+{id:8,title:"Notes from rebuilding a 200,000-line codebase's test suite",domain:"signalfield.dev",pts:276,cmts:142,age:"11h",
+ digest:"An engineering lead describes cutting a 40-minute test run to 6 by deleting redundant tests, isolating slow ones and fixing a shared database fixture. Flaky tests dropped by more than half.",
+ summary:["Roughly a third of the tests duplicated coverage and were removed after a mutation-testing check.","A shared database fixture was the cause of most flakiness and was replaced by per-test transactions.","Slow end-to-end tests moved to a nightly run with a clear owner.","The team now treats a flaky test as a bug with a deadline."],
+ long:"The post is organised by month and shows before-and-after numbers for each change. The author is candid about two ideas that did not work, including parallelising before fixing shared state. The conclusion is that test speed is mostly a data-design problem.",
+ tone:"Practical, with swapped war stories",
+ themes:[["Shared state causes flakiness","Nearly every reply with a similar story pointed to the same culprit."],["Deleting tests","Some were uneasy about removing tests, while others said coverage numbers are a poor goal."],["Nightly suites need owners","Commenters warned that nightly jobs get ignored when no one is accountable."]],
+ splits:[["Fewer, faster tests","A suite people run is worth more than a suite people skip."],["Deletion is risky","Duplicate-looking tests often guard edge cases that tools miss."]]}
+];
+
+const ICON={
+ up:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+ chat:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+ clock:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ ext:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+ back:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+ arr:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>'
+};
+const SP='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>';
+const HN_URL='https://news.ycombinator.com/', fmt=n=>n.toLocaleString('en-US');
+const meta=s=>`<div class="meta"><span class="dom">${s.domain}</span><span>${ICON.up}${fmt(s.pts)} points</span><span>${ICON.chat}${fmt(s.cmts)} comments</span><span>${ICON.clock}${s.age} ago</span></div>`;
+function sources(s,cls){return `<aside class="src ${cls}" aria-label="Sources">
+  <a class="btn primary" href="${HN_URL}" target="_blank" rel="noopener">Read the article ${ICON.ext}</a>
+  <a class="btn" href="${HN_URL}" target="_blank" rel="noopener">Open the HN thread ${ICON.ext}</a>
+  <dl><dt>Points</dt><dd>${fmt(s.pts)}</dd><dt>Comments</dt><dd>${fmt(s.cmts)}</dd><dt>Posted</dt><dd>${s.age} ago</dd><dt>Digest updated</dt><dd>12 min ago</dd></dl>
+  <p class="disc">Summaries are written by AI and can contain mistakes. Check the source for anything important.</p></aside>`}
+function list(){
+  return `<div class="sample">Prototype with sample content. Stories, numbers and links are placeholders.</div>
+  <div class="pagehead"><h1>Today on Hacker News</h1>
+  <div class="fresh"><span class="dot" aria-hidden="true"></span><span>Updated 12 minutes ago</span><span aria-hidden="true">·</span><span>Refreshes every 30 minutes</span></div></div>
+  <ol class="list">${STORIES.map(s=>`<li class="item"><article>
+    <h2><a href="#story-${s.id}">${s.title}</a></h2>${meta(s)}
+    <p class="digest"><span class="ailabel">${SP}AI digest</span>${s.digest}</p>
+    <a class="more" href="#story-${s.id}">Read the full digest ${ICON.arr}</a></article></li>`).join('')}</ol>
+  <p class="foot">Showing the current front page, ${STORIES.length} of 30 stories in this sample. Digests are generated by AI from the article and its comments.</p>
+  ${nlCard('l')}`}
+function detail(id){
+  const i=STORIES.findIndex(s=>s.id===id), s=STORIES[i], p=STORIES[i-1], n=STORIES[i+1];
+  return `<a class="crumb" href="#top">${ICON.back} All stories</a>
+  <div class="dgrid"><article class="detail">
+    <span class="badge">${SP}AI-generated digest</span>
+    <h1>${s.title}</h1>${meta(s)}
+    <div class="aibar">${SP}<span>The summaries on this page were written by AI from the article and its comments. They may contain errors.</span></div>${sources(s,'src-top').replace('<aside class="src src-top"','<aside style="margin-top:18px" class="src src-top"')}
+    <section class="sect"><h2>The article in short <span class="ailabel">${SP}AI</span></h2><p class="sub">Summary of the linked article</p>
+      <ul class="keys">${s.summary.map(x=>`<li>${x}</li>`).join('')}</ul></section>
+    <section class="sect"><h2>More detail</h2><div class="prose"><p>${s.long}</p></div></section>
+    <section class="sect"><h2>What the comments are saying <span class="ailabel">${SP}AI</span></h2>
+      <p class="sub">${fmt(s.cmts)} comments. Overall mood: ${s.tone}.</p>
+      <div>${s.themes.map(t=>`<div class="theme"><h3>${t[0]}</h3><p>${t[1]}</p></div>`).join('')}</div></section>
+    <section class="sect"><h2>Where people disagree</h2><p class="sub">The two positions that came up most</p>
+      <div class="versus">${s.splits.map((x,k)=>`<div class="side"><small>View ${k+1}</small><p><b>${x[0]}.</b> ${x[1]}</p></div>`).join('')}</div></section>
+    <nav class="pn" aria-label="More stories">${p?`<a href="#story-${p.id}"><small>Previous story</small><span>${p.title}</span></a>`:'<span></span>'}${n?`<a href="#story-${n.id}"><small>Next story</small><span>${n.title}</span></a>`:''}</nav>
+    ${nlCard('d')}
+  </article>${sources(s,'src-side')}</div>`}
+function route(){
+  const h=location.hash, m=/^#story-(\d+)$/.exec(h), s=m&&STORIES.find(x=>x.id===+m[1]);
+  const v=s?'d':h==='#subscribe'?'s':h==='#unsubscribed'?'u':h==='#email'?'e':'l';
+  document.getElementById('app').innerHTML=v==='d'?detail(s.id):v==='s'?subscribe():v==='u'?unsub():v==='e'?email():list();
+  document.getElementById('site').classList.toggle('mailmode',v==='e');
+  syncProto(v);
+  document.title=v==='d'?s.title+' · HN Digest':v==='s'?'Newsletter · HN Digest':v==='e'?'Newsletter email · HN Digest':v==='u'?'Unsubscribed · HN Digest':'HN Digest';
+  window.scrollTo(0,0);
+}
+// prototype controls
+const $=id=>document.getElementById(id);
+function setView(p){document.body.classList.toggle('phone',p);$('bp').setAttribute('aria-pressed',p);$('bd').setAttribute('aria-pressed',!p)}
+$('bd').onclick=()=>setView(false);$('bp').onclick=()=>setView(true);
+function setTheme(t){const r=document.documentElement;t==='auto'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',t);
+ ['light','auto','dark'].forEach(k=>$('t'+k[0]).setAttribute('aria-pressed',k===t))}
+$('tl').onclick=()=>setTheme('light');$('ta').onclick=()=>setTheme('auto');$('td').onclick=()=>setTheme('dark');
+
+// ---- newsletter ----
+ICON.warn='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>';
+ICON.check='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const BIGCHECK=ICON.check.replace(/width="16" height="16"/,'width="22" height="22"');
+let FORM={state:'idle',email:'',freq:'daily'}, ED='daily';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FREQ={daily:['Daily','Top stories each morning at 7:00, about a 4-minute read'],weekly:['Weekly','The week\'s best stories, every Sunday morning']};
+function nlCard(k){return `<section class="nl" aria-labelledby="nlh-${k}"><h2 id="nlh-${k}">Get the digest by email</h2>
+  <p class="lede">The top Hacker News stories with their AI digests, daily or weekly. <a href="#email">See a sample issue</a></p>
+  <div class="nl-slot" data-k="${k}">${nlForm(k)}</div></section>`}
+function nlForm(k){const F=FORM;
+  if(F.state==='done') return `<div class="done" role="status"><span class="tick">${BIGCHECK}</span><h3>Check your inbox</h3>
+    <p>We sent a confirmation link to <b>${esc(F.email||'you@example.com')}</b>. Click it and your ${F.freq} digest starts with the next issue, ${F.freq==='daily'?'tomorrow at 7:00':'on Sunday morning'}.</p>
+    <p class="fine">Nothing after a few minutes? Check your spam folder, or <button type="button" class="linkbtn" data-act="resend">send the link again</button>. Wrong address? <button type="button" class="linkbtn" data-act="reset">Use a different email</button>.</p></div>`;
+  const inv=F.state==='invalid';
+  return `<form class="nlf" novalidate data-k="${k}">
+    ${F.state==='failed'?`<div class="alert" role="alert">${ICON.warn}<span>We couldn't subscribe you just now. Nothing was saved and your details are still below, so try again in a minute.</span></div>`:''}
+    <fieldset><legend>How often?</legend><div class="freq">${Object.entries(FREQ).map(([v,t])=>`<label class="opt"><input type="radio" name="freq-${k}" value="${v}" ${F.freq===v?'checked':''}><span><b>${t[0]}</b><small>${t[1]}</small></span></label>`).join('')}</div></fieldset>
+    <div><label class="l" for="em-${k}">Email address</label>
+      <div class="row"><input class="inp" id="em-${k}" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(F.email)}" ${inv?`aria-invalid="true" aria-describedby="er-${k}"`:''}><button class="btn primary" type="submit">${F.state==='failed'?'Try again':'Subscribe'}</button></div>
+      ${inv?`<p class="msg err" id="er-${k}">${ICON.warn}<span>Enter a full email address, like name@example.com.</span></p>`:''}</div>
+    <p class="fine">Free. One email per issue, and every email has a one-click unsubscribe. We keep only your address and how often you want it.</p></form>`}
+function subscribe(){const s=STORIES[0];return `<a class="crumb" href="#top">${ICON.back} All stories</a>
+  <div class="sample">Prototype. Guesses to confirm: send time 7:00 in the reader's time zone, weekly issue on Sunday, and a confirmation email before the first issue.</div>
+  <div class="sgrid"><div>
+    <h1 class="ptitle">The digest, in your inbox</h1>
+    <p class="lede2">The stories that reached the Hacker News front page, each with a short AI digest and a line on what the comments say. Choose daily or weekly.</p>
+    <section class="nl flat" aria-label="Subscribe"><div class="nl-slot" data-k="s">${nlForm('s')}</div></section>
+  </div>
+  <aside class="peek" aria-label="What an issue looks like"><h2>What's in each issue</h2>
+    <ul class="keys small"><li>The top stories by points, ranked</li><li>A short AI digest of each article</li><li>The mood of the comment thread in one line</li><li>Links to the full digest, the HN thread and the article</li></ul>
+    <div class="mini" aria-hidden="true"><div class="mh"><span>HN Digest · Daily</span><span>7:00</span></div><p class="mt">1. ${s.title}</p><p><span class="ailabel">${SP}AI digest</span>${s.digest.slice(0,110)}…</p></div>
+    <a class="btn" href="#email">See a full sample issue ${ICON.arr}</a></aside></div>`}
+function unsub(){return `<div class="center"><div class="nl"><span class="tick">${BIGCHECK}</span>
+  <h1 class="ptitle" style="font-size:32px">You're unsubscribed</h1>
+  <p>We won't send the daily digest to <b>you@example.com</b> any more. This took effect straight away, so you don't need to do anything else.</p>
+  <div class="acts" id="ua"><button class="btn" data-act="weekly">Switch to weekly instead</button><button class="btn" data-act="resub">Resubscribe to daily</button></div>
+  <p class="fine">Unsubscribed by mistake? Either button undoes it. <a href="#top">Back to the stories</a></p></div></div>`}
+function email(){
+  const w=ED==='weekly', top=STORIES.slice(0,5), rest=STORIES.slice(5);
+  const subj=w?'Your week on HN: Postgres on a single box, and 7 more stories':'Postgres on a single box, a memory-safe Linux driver stack, and 6 more';
+  return `<div class="sample">The newsletter email as it would appear in a mail app, with sample content. Its light and dark looks follow the Theme control. The real email would be built with tables and inline styles for mail clients. Guesses: sender name and address, 7:00 send time, 5 full stories plus a short list.</div>
+  <div class="inbox"><div class="envelope"><div class="erow"><span class="av" aria-hidden="true">D</span><div><b>HN Digest</b> <span class="mut">&lt;digest@hndigest.example&gt;</span><div class="mut">to you@example.com · ${w?'Sun 6 Dec, 7:00':'Tue 8 Dec, 7:00'}</div></div></div>
+    <h1 class="subj">${subj}</h1><p class="pre mut">Preview line: ${w?'The 8 most-upvoted stories of the week, each with an AI digest.':'Today\'s top 8 stories, each with an AI digest and the mood of the comments.'}</p></div>
+  <article class="mail" aria-label="Email body">
+    <div class="mhd"><a class="logo sm" href="#top"><i aria-hidden="true">D</i>HN Digest</a><span class="mut">${w?'Weekly · 30 Nov to 6 Dec 2026':'Daily · Tuesday 8 December 2026'}</span></div>
+    <h2 class="mh1">${w?'The week on Hacker News':'Today on Hacker News'}</h2>
+    <p class="mintro">${w?'The 8 most-upvoted stories of the week':'The top 8 stories on the front page at 7:00'}, each with a short digest. Open any story for the full summary and what the comments are saying.</p>
+    <div class="aibar">${SP}<span>Every digest and comment summary in this email was written by AI from the article and its HN comments. It can contain mistakes, so check the source for anything important.</span></div>
+    ${top.map((s,i)=>`<section class="ms"><div class="rank" aria-hidden="true">${i+1}</div><div>
+      <h3><a href="#story-${s.id}">${s.title}</a></h3>
+      <p class="mmeta">${s.domain} · ${fmt(s.pts)} points · ${fmt(s.cmts)} comments</p>
+      <p class="mdig"><span class="ailabel">${SP}AI digest</span>${s.digest}</p>
+      <p class="mood"><b>In the comments:</b> ${s.tone}.</p>
+      <p class="mlinks"><a class="mbtn" href="#story-${s.id}">Read the full digest</a><a href="${HN_URL}" target="_blank" rel="noopener">HN thread</a><a href="${HN_URL}" target="_blank" rel="noopener">Original article</a></p></div></section>`).join('')}
+    <section class="also"><h3>Also on the front page</h3><ul>${rest.map(s=>`<li><a href="#story-${s.id}">${s.title}</a><span>${fmt(s.pts)} points · <a href="${HN_URL}" target="_blank" rel="noopener">HN thread</a></span></li>`).join('')}</ul></section>
+    <p class="mcta"><a class="btn primary" href="#top">See every story on HN Digest ${ICON.arr}</a></p>
+    <footer class="mfoot"><p>You're getting the ${w?'weekly':'daily'} digest because you subscribed with you@example.com.</p>
+      <p class="flinks"><a href="#subscribe">Switch to ${w?'daily':'weekly'}</a><a href="#subscribe">Manage preferences</a><a href="#email">View in browser</a><a href="#unsubscribed">Unsubscribe</a></p>
+      <p>Digests are AI-generated and may contain errors. HN Digest is an independent project and is not affiliated with Hacker News or Y Combinator.</p>
+      <p class="addr">Sender's postal address goes here</p></footer>
+  </article></div>`}
+function renderForms(){document.querySelectorAll('.nl-slot').forEach(x=>x.innerHTML=nlForm(x.dataset.k));syncProto()}
+function syncProto(v){
+  if(v){$('vs').setAttribute('aria-pressed',v!=='e');$('ve').setAttribute('aria-pressed',v==='e');$('eseg').classList.toggle('hide',v!=='e');$('fseg').classList.toggle('hide',v==='e')}
+  document.querySelectorAll('#fseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===FORM.state));
+  document.querySelectorAll('#eseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===ED));
+}
+const go=h=>{if(location.hash===h)route();else location.hash=h};
+$('vs').onclick=()=>go('#top');$('ve').onclick=()=>go('#email');
+document.querySelectorAll('#eseg button').forEach(b=>b.onclick=()=>{ED=b.dataset.e;route()});
+document.querySelectorAll('#fseg button').forEach(b=>b.onclick=()=>{const f=b.dataset.f;FORM.state=f;FORM.email=f==='idle'?'':f==='invalid'?'you@example':'you@example.com';
+  if(document.querySelector('.nl-slot'))renderForms();else go('#subscribe')});
+const app=$('app');
+app.addEventListener('submit',e=>{e.preventDefault();const f=e.target,em=f.email.value.trim();FORM.email=em;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){FORM.state='invalid';renderForms();const i=document.getElementById('em-'+f.dataset.k);if(i)i.focus();return}
+  const b=f.querySelector('button[type=submit]');b.disabled=true;b.textContent='Subscribing…';
+  setTimeout(()=>{FORM.state='done';renderForms()},700)});
+app.addEventListener('change',e=>{if(e.target.name&&e.target.name.startsWith('freq-'))FORM.freq=e.target.value});
+app.addEventListener('input',e=>{if(e.target.name==='email')FORM.email=e.target.value});
+app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='reset'){FORM.state='idle';FORM.email='';renderForms();const i=app.querySelector('.inp');if(i)i.focus()}
+  else if(a==='resend'){b.textContent='link sent again';b.disabled=true}
+  else if(a==='weekly'||a==='resub'){$('ua').innerHTML=`<p class="msg ok" role="status">${ICON.check}<span>${a==='weekly'?'Done. You\'ll get the weekly digest on Sunday mornings instead.':'You\'re back on the daily digest. The next issue arrives tomorrow at 7:00.'}</span></p>`}});
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
