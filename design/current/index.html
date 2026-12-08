@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HN Digest Prototype</title>
+<meta name="claude:search" content="Clickable design prototype of HN Digest, a dense news front page that lists Hacker News stories with AI digests, thread-shape sparklines and stance camps. A story page shows an article summary, camps with their share of the discussion, disagreements and cited comments. Dark and light themes, newsletter signup. Similar to a Hacker News reader or discussion summarizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: a calm, dense reader's tool; facts first, AI clearly labelled (ui-ux-pro-max: Minimal + Dark Mode, Developer Mono pairing).
+   IDEA: an air-traffic board for discussions: every story shows how the argument is shaped before you click.
+   PICTURE: the ranked board itself, each row with its digest, camp bar and comment-activity sparkline.
+   COLOUR and TYPE: deep slate night / paper-white day, indigo for AI, five camp hues; IBM Plex Sans + JetBrains Mono for figures.
+   LAYOUT: board with shape column on desktop; story = article + quotes left, sticky camps right; stacks under 900px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbfd,#0d1118);--surface:light-dark(#fff,#141a23);--surface2:light-dark(#f2f4f8,#1a212c);
+ --ink:light-dark(#111827,#e6e9ef);--muted:light-dark(#4b5563,#98a2b3);--line:light-dark(#e4e7ee,#242c38);
+ --ai:light-dark(#4338ca,#a5b4fc);--ai-soft:light-dark(#eef0ff,#171b33);--ai-line:light-dark(#c7cdfb,#323a6e);
+ --btn:light-dark(#4f46e5,#6366f1);--hn:#ff6600;--focus:light-dark(#2563eb,#93b4ff);
+ --c1:light-dark(#4f46e5,#818cf8);--c2:light-dark(#0f766e,#2dd4bf);--c3:light-dark(#b45309,#fbbf24);--c4:light-dark(#be123c,#fb7185);--c5:light-dark(#0369a1,#38bdf8);
+ --s:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--m:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--s);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.hide{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+.mono{font-family:var(--m);font-size:13px}
+.proto{background:#0b0f15;color:#cbd5e1;font-size:13px;border-bottom:1px solid #1f2733}
+.proto .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:6px}
+.proto span{margin-right:auto}
+.proto button{background:none;border:1px solid #334155;border-radius:6px;padding:4px 10px;min-height:32px}
+
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;text-decoration:none;font-size:18px;letter-spacing:-.01em}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--btn);display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px;font-weight:700}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{background:none;border:0;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:500;min-height:40px;white-space:nowrap}
+nav.tabs button[aria-pressed=true]{background:var(--surface2);color:var(--ink)}
+.fresh{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px color-mix(in srgb,#22c55e 25%,transparent);display:inline-block;margin-right:6px}
+.meter{width:70px;height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+.meter b{display:block;height:100%;background:var(--ai)}
+.btn{background:var(--btn);color:#fff;border:0;border-radius:8px;padding:0 14px;min-height:40px;font-weight:600}
+.ghost{background:none;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;color:var(--ink)}
+
+/* board */
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:22px 0 10px}
+.bar h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 auto 0 0;letter-spacing:-.02em}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;padding:0 12px;min-height:38px;color:var(--muted);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--surface2);color:var(--ink);font-weight:600}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 190px;gap:18px;padding:20px 0;border-top:1px solid var(--line)}
+.rk{font-family:var(--m);color:var(--muted);text-align:right}
+.rk b{display:block;font-size:18px;color:var(--ink);font-weight:500}
+.rk small{font-size:12px}
+.tt{font-size:19px;font-weight:600;line-height:1.3;margin:0;letter-spacing:-.01em}
+.tt a{text-decoration:none}.tt a:hover{text-decoration:underline;text-underline-offset:3px}
+.meta{color:var(--muted);margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta a{color:var(--hn);text-decoration:none}
+.dg{background:var(--ai-soft);border:1px solid var(--ai-line);border-radius:10px;padding:10px 14px}
+.lab{display:flex;align-items:center;gap:8px;color:var(--ai);font-weight:500;font-size:13px;margin-bottom:4px}
+.lab svg{width:14px;height:14px}
+.dg p{margin:0;font-size:15.5px;max-width:70ch}
+.cbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:10px;gap:2px;max-width:340px}
+.shape{font-size:12px;color:var(--muted)}
+.spark{display:flex;align-items:flex-end;gap:2px;height:44px;margin:6px 0 8px}
+.spark i{flex:1;background:var(--line);border-radius:2px 2px 0 0;min-height:2px}
+.spark i.hot{background:var(--ai)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:1px 7px;margin-right:6px;color:var(--ink)}
+.tag.ct{border-color:var(--c4);color:var(--c4)}
+.state{color:var(--muted);font-style:italic;font-size:15px}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sh 1.4s linear infinite;margin:8px 0;max-width:420px}
+@keyframes sh{to{background-position:-200% 0}}
+
+/* story */
+.back{display:inline-flex;align-items:center;gap:6px;margin:20px 0 8px;color:var(--muted);text-decoration:none;min-height:40px}
+.sh h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:6px 0 14px;letter-spacing:-.025em;text-wrap:balance;max-width:24ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px 26px;padding:14px 0;border-block:1px solid var(--line);align-items:center}
+.stats div{font-family:var(--m)}.stats div b{font-size:18px;font-weight:500;display:block;line-height:1.2}.stats div span{font-size:12px;color:var(--muted)}
+.stats .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.acts a{display:inline-flex;align-items:center;text-decoration:none;min-height:40px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:36px;padding:28px 0 60px}
+h2{font-size:20px;margin:34px 0 12px;letter-spacing:-.01em}
+h2:first-child{margin-top:0}
+.card{background:var(--ai-soft);border:1px solid var(--ai-line);border-radius:12px;padding:18px 20px}
+.card p{margin:6px 0 0;font-size:17px;max-width:68ch}
+.card ul{margin:12px 0 0;padding-left:20px}.card li{margin:6px 0}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.vs>div{padding:14px 16px}.vs>div+div{border-left:1px solid var(--line)}
+.vs small{font-weight:600;font-size:13px}.vs p{margin:4px 0 0;font-size:15px}
+.cm{border-left:3px solid var(--line);padding:6px 0 6px 14px;margin:0 0 14px;border-radius:0 8px 8px 0;transition:background .2s,opacity .2s}
+.cm.hl{background:var(--surface2)}.cm.dim{opacity:.5}
+.kids{margin:12px 0 0 4px}
+.tog{background:none;border:0;color:var(--muted);font-family:var(--m);font-size:12px;padding:0 6px;min-height:28px}
+.cite{font-size:12px;color:var(--ai);font-weight:500}
+.jump{display:block;margin-top:8px;font-size:13px;font-weight:600;color:var(--ai)}
+.cm header{position:static;background:none;backdrop-filter:none;border:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.cm p{margin:6px 0 0;max-width:68ch}
+.pill{font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px;color:var(--bg)}
+aside .panel{position:sticky;top:80px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:18px}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.ph h3{margin:0;font-size:16px}
+.camp{width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:12px;margin:4px 0;display:block}
+.camp:hover,.camp[aria-pressed=true]{background:var(--surface2);border-color:var(--line)}
+.camp .ct2{display:flex;gap:10px;justify-content:space-between;font-weight:600;font-size:15px;line-height:1.35}
+.camp .ct2 span{font-family:var(--m);font-weight:500;font-size:13px}
+.camp .sb{height:5px;border-radius:3px;background:var(--surface2);margin:8px 0}
+.camp .sb b{display:block;height:100%;border-radius:3px}
+.camp p{margin:0;font-size:14px;color:var(--muted)}
+.prov{font-size:12px;color:var(--muted);border-top:1px solid var(--line);margin-top:10px;padding-top:10px;line-height:1.5}
+.filt{font-size:14px;color:var(--muted);margin:-4px 0 14px}
+.filt button{background:none;border:0;color:var(--ai);text-decoration:underline;padding:0;min-height:32px}
+
+/* newsletter */
+.nl{border-top:1px solid var(--line);background:var(--surface)}
+.nl .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:32px}
+.nl h3{margin:0;font-size:20px}.nl p{margin:4px 0 0;color:var(--muted)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h3{margin:0 0 6px;font-size:22px}
+label{display:block;font-weight:500;margin:14px 0 6px;font-size:14px}
+input[type=email]{width:100%;font:16px var(--s);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.radios{display:flex;gap:8px}.radios label{flex:1;margin:0;border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer}
+.radios label:has(input:checked){border-color:var(--ai);background:var(--ai-soft)}
+.err{color:var(--c4);font-size:14px;margin:6px 0 0}
+footer{color:var(--muted);font-size:13px;padding:22px 0 40px}
+
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}aside{order:-1}aside .panel{position:static}.fresh .cnt{display:none}}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr);gap:8px}.rk{text-align:left;display:flex;gap:10px;align-items:baseline}.rk b{display:inline;font-size:15px}
+ .shape{display:flex;align-items:center;gap:10px}.spark{width:120px;height:28px;margin:0}.fresh{margin-left:0;width:100%;order:3;font-size:12px}.vs{grid-template-columns:minmax(0,1fr)}.vs>div+div{border-left:0;border-top:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+</style>
+</head>
+<body>
+<div class="proto"><div class="wrap"><span>Design prototype · sample stories and digests, not live data</span><button id="themeBtn" type="button">Switch theme</button></div></div>
+<header><div class="wrap hd">
+ <a class="logo" href="#front"><i>HN</i>Digest</a>
+ <nav class="tabs" id="tabs" aria-label="Story lists"></nav>
+ <div class="fresh mono"><span><span class="dot"></span>Updated 12 min ago · next in 18 min</span><span class="cnt">27 of 30 digested<span class="meter"><b style="width:90%"></b></span></span></div>
+ <button class="btn" type="button" data-sub>Get the digest</button>
+</div></header>
+
+<main id="app" class="wrap"></main>
+
+<section class="nl"><div class="wrap">
+ <div><h3>The day on Hacker News, in five minutes</h3><p>Top stories, what the article says and where the comments split. Daily or weekly.</p></div>
+ <button class="btn" type="button" data-sub>Subscribe</button>
+</div></section>
+<footer class="wrap">Digests are written by AI from the article and a sample of comments, and can be wrong. Always check the source. Not affiliated with Hacker News or Y Combinator.</footer>
+
+<dialog id="dlg"><form id="nlf" novalidate>
+ <div id="nlForm"><h3>Get HN Digest by email</h3><p style="margin:0;color:var(--muted)">One email, no tracking pixels, unsubscribe in one click.</p>
+ <label for="em">Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com"><p class="err hide" id="emErr">Enter a valid email address.</p>
+ <label>How often</label><div class="radios"><label><input type="radio" name="f" value="daily" checked> Daily, 7:00</label><label><input type="radio" name="f" value="weekly"> Weekly, Sunday</label></div>
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px"><button type="button" class="ghost" data-close>Cancel</button><button class="btn">Subscribe</button></div></div>
+ <div id="nlDone" class="hide"><h3>Check your inbox</h3><p style="color:var(--muted)">We sent a confirmation link to <b id="emOut"></b>. You will start getting the <span id="frOut"></span> digest once you confirm.</p><div style="text-align:right"><button type="button" class="btn" data-close>Done</button></div></div>
+</form></dialog>
+
+<script>
+{
+const AI='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.8 5.2L15 7 9.8 8.8 8 14 6.2 8.8 1 7l5.2-1.8z"/></svg>';
+const CC=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)'];
+const S=[
+{id:'learn',t:'Ask HN: Is it still worth learning to code by hand?',d:'news.ycombinator.com',p:812,c:604,u:'kestrel_9',a:'14h',dep:'4+',peak:51,type:'ask',shape:'Contested',sp:[2,5,9,14,12,10,8,7,6,4,3,2],
+ g:'Most say fundamentals matter more now, because someone still has to judge what AI writes.',
+ tl:'The author, two years into a self-taught path, asks whether practising by hand is wasted effort now that assistants write most boilerplate.',
+ kp:['They spend about 60% of their time reviewing generated code they only half understand.','Their question is whether to keep studying data structures or switch to prompting and product work.','They are not asking whether AI is good, only where their next 500 hours should go.'],
+ camps:[['Fundamentals are what let you review AI code',38,'You cannot spot a subtle bug or a bad trade-off you were never taught to see.','ravel_t','The last 10% is where the work is, and that is where knowing the system pays off.'],
+ ['Learning has value beyond the job market',27,'Struggling through hard problems is its own reward and transfers to areas you did not plan for.','oakbyte','Every language I never used at work still made me better at the one I do use.'],
+ ['Hand-coding skills are losing market value',21,'Implementation speed is no longer scarce; architecture and taste are what get paid.','fennix','Writing code is becoming like typing: useful, but nobody hires for it.'],
+ ['Use AI as leverage or fall behind',14,'Teams that combine skill with AI tools ship faster than purists on either side.','mdl_ops','I review every line the tools write, and I still ship twice what I used to.']],
+ tree:[
+ {u:'ravel_t',a:'14h',k:0,cite:1,t:'The last 10% is where the work is, and that is where knowing the system pays off. Assistants get me to a demo fast, then I spend a day finding why it falls over under load.',r:[
+  {u:'quillon',a:'13h',t:'Same here. The demo is free now, the production version is not.',r:[
+   {u:'fennix',a:'12h',k:2,t:'Sure, but the people who can fix that last 10% are a much smaller group than the people who used to write the first 90%.',r:[]}]},
+  {u:'mdl_ops',a:'13h',k:3,cite:1,t:'I review every line the tools write, and I still ship twice what I used to. Both things are true.',r:[]}]},
+ {u:'oakbyte',a:'14h',k:1,cite:1,t:'Every language I never used at work still made me better at the one I do use. Learning is not only a job-market bet.',r:[
+  {u:'tern_lab',a:'13h',k:1,t:'This. I learned Lisp for fun twenty years ago and still think in it.',r:[]},
+  {u:'p_ashworth',a:'12h',t:'Nice if you have the time. Plenty of people learning to code are doing it to pay rent.',r:[
+   {u:'oakbyte',a:'12h',k:1,t:'Fair. Then learn the parts that transfer: debugging, data modelling, reading other people\'s code.',r:[]}]}]},
+ {u:'fennix',a:'13h',k:2,cite:1,t:'Writing code is becoming like typing: useful, but nobody hires for it. Learn architecture and taste.',r:[
+  {u:'ravel_t',a:'12h',k:0,t:'You cannot develop taste for systems you have never built by hand.',r:[]}]},
+ {u:'sundial',a:'11h',t:'Nobody knows yet. Anyone who tells you with certainty is selling something.',r:[]}],
+ vs:[[0,2,'Reviewing AI output needs deep skill.','Review is a smaller, cheaper skill than building.'],[1,3,'Learn for its own sake.','Learn only what keeps you competitive.']]},
+{id:'tcp',t:'Unprivileged users can take over TCP ports on older Linux kernels',d:'seclists.example',p:657,c:152,u:'acoss',a:'15h',dep:'4+',peak:22,shape:'Early',sp:[1,3,6,9,8,6,4,3,2,2,1,1],
+ g:'Commenters focus on mitigations and argue whether disabling IPv6 is a reasonable stopgap.',
+ tl:'A researcher shows that a local user can bind to a port another service is listening on, on kernels from 4.11 onwards, and intercept its traffic.',
+ kp:['Fixed upstream; distro patches are rolling out this week.','Container hosts with shared network namespaces are most exposed.','A sysctl workaround exists but breaks some load balancers.'],
+ camps:[['Patch now and use the sysctl workaround',71,'Most agree the risk is real on shared hosts and the workaround is acceptable for a few days.','nullroute','On multi-tenant boxes this is a drop-everything bug.'],
+ ['Disabling IPv6 is the wrong fix',29,'A minority warns that turning off IPv6 trades one problem for several.','v6please','Every time there is a kernel bug someone says turn off IPv6. Stop.']],
+ vs:[[0,1,'Disable IPv6 until patched.','That breaks more than it fixes.']]},
+{id:'llm',t:'Local LLM development is finally practical',d:'blog.example.dev',p:412,c:233,u:'mpw',a:'6h',dep:'3',peak:40,shape:'Contested',sp:[3,8,12,11,9,6,5,3,2,2,1,1],
+ g:'Open models are good enough for real work, but people split on whether the hardware cost is worth it.',
+ tl:'The post walks through running a 30B open model on a laptop for daily coding, with latency and quality numbers against a hosted model.',
+ kp:['About 80% of tasks felt as good as the hosted model.','Long-context refactors were clearly worse.','The author spent around $3,000 on the machine.'],
+ camps:[['Local is good enough and private',41,'For most daily coding the quality gap no longer matters, and data stays on your machine.','byteorchard','I have not opened a hosted chat in a month.'],
+ ['The hardware math does not work yet',33,'A subscription is cheaper than the GPU and power for years.','calcwise','$3,000 buys a lot of API calls.'],
+ ['Benchmarks in the post are cherry-picked',26,'Several readers doubt the tasks reflect real codebases.','evalnerd','Try it on a 200k-line monorepo and report back.']],
+ vs:[[0,1,'Privacy is worth the cost.','The cost will not pay back for years.']]},
+{id:'math',t:'Six years of studying maths in the evenings',d:'news.ycombinator.com',p:1105,c:128,u:'susam_x',a:'18h',dep:'3',peak:12,shape:'Wide and flat',sp:[2,4,5,6,6,5,5,4,4,3,3,2],
+ g:'A warm thread: readers congratulate the author and swap stories about part-time degrees.',
+ tl:'The author describes finishing a part-time maths degree while working full time, with the routines that kept them going.',
+ kp:['Two hours each evening, five days a week.','The hardest module was real analysis.','They recommend study groups over solo work.'],
+ camps:[['Congratulations and shared experiences',100,'Nearly everyone shares their own exam stories and module choices.','lemma_7','I did the same course at 45. Best decision I made.']],vs:[]},
+{id:'job',t:'Columnar database company is hiring a core engineer',d:'jobs.example.com',p:1,c:0,u:'hire_bot',a:'just now',dep:'—',peak:0,shape:'',sp:[],none:true},
+{id:'zoom',t:'Finding a zero-day in a video app\'s custom codec',d:'blog.example.net',p:242,c:43,u:'mtly',a:'11h',dep:'3',peak:9,shape:'Early',sp:[1,2,5,6,5,4,3,2,1,1,1,0],
+ g:'People recall the app\'s history of security bugs and many say they only use the browser version now.',
+ tl:'A walkthrough of fuzzing a proprietary video decoder until it crashed, then turning the crash into code execution.',
+ kp:['Found with a simple coverage-guided fuzzer.','Patched 41 days after the report.','Bounty paid was $15,000.'],
+ camps:[['Use the browser version only',64,'The sandbox limits the damage of bugs like this.','sandboxed','Browser only, every call, for years.'],['Great write-up, and the bounty was fair',36,'Readers praise the clear technique.','fuzzbuzz','Best fuzzing explainer I have read this year.']],
+ vs:[[0,1,'The app cannot be trusted.','The fix process worked as it should.']]},
+{id:'q',t:'A state election result surprises pollsters',d:'news.example.org',p:10,c:1,u:'vin_s',a:'just now',dep:'1',peak:1,shape:'',sp:[1],queued:true}
+];
+const TABS=['Top','New','Ask','Show','Best','Last 24h'];
+let tab='Top',sort='rank',campSel=null;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cbar=s=>s.camps?`<div class="cbar" aria-hidden="true">${s.camps.map((c,i)=>`<b style="width:${c[1]}%;background:${CC[i]}"></b>`).join('')}</div>`:'';
+const spark=s=>{const m=Math.max(...s.sp,1),k=s.sp.indexOf(m);return `<div class="spark" aria-label="Comment activity over time">${s.sp.map((v,i)=>`<i class="${Math.abs(i-k)<=1?'hot':''}" style="height:${v/m*100}%"></i>`).join('')}</div>`};
+function row(s,i){
+ let body;
+ if(s.none) body=`<p class="state">No comments yet, so there is nothing to digest.</p>`;
+ else if(s.queued) body=`<div class="dg" aria-busy="true"><div class="lab">${AI}AI digest queued · ready in about 5 min</div><div class="skel"></div><div class="skel" style="width:60%"></div></div>`;
+ else body=`<div class="dg"><div class="lab">${AI}AI digest · ${s.camps.length} ${s.camps.length>1?'camps':'camp'}</div><p>${esc(s.g)}</p>${s.camps.length>1?cbar(s):''}</div>`;
+ const sh=s.none||s.queued?`<div class="shape mono">${s.queued?'Waiting for comments':'No thread yet'}</div>`:
+  `<div class="shape mono"><div>Thread shape</div>${spark(s)}<div><span class="tag ${s.shape==='Contested'?'ct':''}">${s.shape}</span>depth ${s.dep}</div></div>`;
+ return `<article class="row"><div class="rk"><b>${i+1}</b><small>${s.p}▲</small></div><div>
+ <h2 class="tt" style="margin:0"><a href="#story-${s.id}">${esc(s.t)}</a></h2>
+ <div class="meta mono"><a href="https://news.ycombinator.com" rel="noopener">${esc(s.d)}</a><span>${s.p} points</span><a href="#story-${s.id}" style="color:inherit">${s.c} comments</a><span>by ${esc(s.u)}</span><span>${s.a}</span></div>${body}</div>${sh}</article>`;
+}
+function front(){
+ let list=S.filter(s=>tab==='Ask'?s.type==='ask':true);
+ if(sort==='hot')list=[...list].sort((a,b)=>(b.camps?.length||0)-(a.camps?.length||0)||b.c-a.c);
+ $('#app').innerHTML=`<div class="bar"><h1>${tab==='Top'?'Front page right now':tab+' stories'}</h1>
+ <div class="seg" role="group" aria-label="Sort"><button type="button" data-sort="rank" aria-pressed="${sort==='rank'}">HN order</button><button type="button" data-sort="hot" aria-pressed="${sort==='hot'}">Most debated</button></div></div>
+ ${list.length?list.map(row).join(''):'<p class="state" style="padding:40px 0">No stories in this list yet. The next refresh is in 18 minutes.</p>'}`;
+}
+let cid=0;
+function tree(s){if(s.tree)return s.tree;return s.camps.map((c,i)=>({u:c[3],a:s.a,k:i,cite:1,t:c[4],r:[]}))}
+function cmt(n,s){const id=n.id||(n.id='c'+(++cid));const kids=n.r&&n.r.length;
+ const cls=campSel===null?'':(n.k===campSel?' hl':' dim');
+ return `<div class="cm${cls}" id="${id}" ${n.cite&&n.k===campSel?'data-first':''} style="${n.k!=null?`border-color:${CC[n.k]}`:''}"><header><b style="color:var(--ink)">${esc(n.u)}</b><span>${esc(n.a)} ago</span>${n.k!=null?`<span class="pill" style="background:${CC[n.k]}">Camp ${'ABCDE'[n.k]}</span>`:''}${n.cite?`<span class="cite">cited in digest</span>`:''}${kids?`<button type="button" class="tog" data-tog aria-expanded="true" aria-label="Collapse replies">[−]</button>`:''}</header><p>${esc(n.t)}</p>${kids?`<div class="kids">${n.r.map(x=>cmt(x,s)).join('')}</div>`:''}</div>`}
+function story(id){
+ const s=S.find(x=>x.id===id);if(!s||s.none||s.queued){location.hash='front';return}
+ $('#app').innerHTML=`<a class="back" href="#front">← Front page</a>
+ <div class="sh"><div class="mono" style="color:var(--muted)">${esc(s.d)} · ${s.a} ago</div><h1>${esc(s.t)}</h1></div>
+ <div class="stats"><div><b>${s.p}</b><span>points</span></div><div><b>${s.c}</b><span>comments</span></div><div><b>${s.dep}</b><span>reply depth</span></div><div><b>${s.peak}/h</b><span>peak comments</span></div><div><b>${s.shape}</b><span>thread shape</span></div>
+ <div class="acts"><a class="ghost" href="https://news.ycombinator.com" rel="noopener">Read article ↗</a><a class="btn" href="https://news.ycombinator.com" rel="noopener" style="background:var(--hn)">Discuss on HN ↗</a></div></div>
+ <div class="grid"><div>
+  <h2>What the article says</h2><div class="card"><div class="lab">${AI}AI summary of the article</div><p>${esc(s.tl)}</p><ul>${s.kp.map(k=>`<li>${esc(k)}</li>`).join('')}</ul></div>
+  ${s.vs.length?`<h2>Where they disagree</h2>${s.vs.map(v=>`<div class="vs"><div><small style="color:${CC[v[0]]}">${esc(s.camps[v[0]][0])}</small><p>${esc(v[2])}</p></div><div><small style="color:${CC[v[1]]}">${esc(s.camps[v[1]][0])}</small><p>${esc(v[3])}</p></div></div>`).join('')}`:''}
+  <h2 id="disc">Discussion <span class="mono" style="color:var(--muted);font-weight:400">${s.c} comments, newest replies nested</span></h2>
+  ${campSel!==null?`<p class="filt">Highlighting camp ${'ABCDE'[campSel]}. <button type="button" id="clr">Clear</button></p>`:''}
+  ${tree(s).map(n=>cmt(n,s)).join('')}
+  <a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="https://news.ycombinator.com" rel="noopener">Load more comments ↓</a>
+ </div><aside><div class="panel">
+  <div class="ph"><h3>How the thread splits</h3><span class="mono" style="color:var(--muted)">${s.camps.length} ${s.camps.length>1?'camps':'camp'}</span></div>
+  ${s.camps.map((c,i)=>`<button type="button" class="camp" data-camp="${i}" aria-pressed="${campSel===i}"><div class="ct2">${'ABCDE'[i]}. ${esc(c[0])}<span>${c[1]}%</span></div><div class="sb"><b style="width:${c[1]}%;background:${CC[i]}"></b></div><p>${esc(c[2])}</p><span class="jump">Jump to source →</span></button>`).join('')}
+  <div class="prov">${AI.replace('<svg','<svg style="width:12px;height:12px;color:var(--ai)"')} Written by AI · read ${Math.min(s.c,60)} of ${s.c} comments and the article · Claude Haiku · 14 min ago</div>
+ </div></aside></div>`;
+}
+function route(){
+ const h=location.hash.slice(1);
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tab&&!h.startsWith('story-')));
+ if(h.startsWith('story-'))story(h.slice(6));else front();
+ window.scrollTo(0,0);
+}
+$('#tabs').innerHTML=TABS.map(t=>`<button type="button" data-t="${t}">${t}</button>`).join('');
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;campSel=null;location.hash==='#front'?route():location.hash='front';return}
+ const so=e.target.closest('[data-sort]');if(so){sort=so.dataset.sort;front();return}
+ const tg=e.target.closest('[data-tog]');if(tg){const k=tg.closest('.cm').querySelector(':scope>.kids'),open=tg.getAttribute('aria-expanded')==='true';k.classList.toggle('hide',open);tg.setAttribute('aria-expanded',!open);tg.textContent=open?`[+${k.querySelectorAll('.cm').length}]`:'[−]';tg.setAttribute('aria-label',open?'Expand replies':'Collapse replies');return}
+ const c=e.target.closest('[data-camp]');if(c){const n=+c.dataset.camp;campSel=campSel===n?null:n;const y=scrollY;route();scrollTo(0,y);const f=document.querySelector('[data-first]');if(f)f.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});return}
+ if(e.target.closest('#clr')){campSel=null;const y=scrollY;route();scrollTo(0,y);return}
+ if(e.target.closest('[data-sub]')){$('#nlForm').classList.remove('hide');$('#nlDone').classList.add('hide');$('#dlg').showModal();return}
+ if(e.target.closest('[data-close]'))$('#dlg').close();
+});
+$('#nlf').addEventListener('submit',e=>{e.preventDefault();const v=$('#em').value.trim();const ok=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);$('#emErr').classList.toggle('hide',ok);if(!ok){$('#em').focus();return}
+ $('#emOut').textContent=v;$('#frOut').textContent=document.querySelector('[name=f]:checked').value;$('#nlForm').classList.add('hide');$('#nlDone').classList.remove('hide')});
+$('#themeBtn').addEventListener('click',()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark'});
+addEventListener('hashchange',()=>{campSel=null;route()});
+route();
+}
+</script>
+</body>
+</html>

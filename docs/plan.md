@@ -1,0 +1,55 @@
+# HN Digest plan: learning from Threadwise
+
+Status: draft, 2026-12-08. Items marked (guess) need a decision.
+
+Prototype: `design/current/index.html`.
+
+## In one line
+Threadwise answers "what is the argument in this thread?". HN Digest should answer that **and** "what does the article say?", on a faster, friendlier front page.
+
+## What the reference does
+- **Front page:** the current HN top 30 as a ranked list. Each row has rank, points, title, domain, comments, author, age, then a one-line digest labelled with how many "camps" the thread splits into.
+- **Thread shape:** each row has a small bar chart of comment activity plus a tag (Early, Contested, Wide & flat) and reply depth.
+- **Honest states:** "No comments yet" and "Digest queued" instead of fake text, and a header counter such as "27 of 30 digested".
+- **Story page:** stats strip (points, comments, depth, peak comments per hour, link to HN). The full comment tree on the left, each comment tagged with its camp. A sticky side panel lists the camps by share, each with a short summary and a "jump to source" button.
+- **Provenance:** a footer on every digest says it is machine-written, how many comments were read, tokens, passes and the model used.
+- **Look:** dark by default with a light toggle, serif titles, monospace metadata, one orange accent, green-tinted digest boxes.
+
+## Borrow
+1. Ranked dense list that mirrors HN order, with the digest inline.
+2. Camps with share % and a jump to the cited comment.
+3. Thread shape sparkline and tag on each row.
+4. Honest empty and queued states, plus the "N of 30 digested" counter.
+5. Provenance line on every AI block (comments read, model, time).
+
+## Do differently
+1. **Summarise the article too.** The story page leads with a TL;DR and key points from the article, then the discussion.
+2. **Disagreements as pairs.** Besides camps, show 2 or 3 "A says / B says" clashes.
+3. **Full comment tree.** Decided: show the full comment tree with camp tags, "cited in digest" marks and collapsible replies.
+4. **Tabs:** Top, New, Ask, Show, Best, plus a "Last 24h" view.
+5. **Freshness:** "Updated 12 min ago, next refresh in 18 min" in the header.
+6. **Own identity:** indigo AI marks and sans titles instead of serif and orange.
+7. **Newsletter** slot in the footer and story page (daily or weekly), from the earlier design.
+8. **Mobile:** camps become a tab above the comments instead of a sidebar.
+
+## Build plan
+**Stack (guess):** Next.js on Vercel, Postgres (Neon or Supabase), Claude Haiku 5.5 for digests with Sonnet 5.5 for threads over 300 comments.
+
+**Pipeline, every 15 minutes (guess, interval undecided):**
+1. Pull top 30 ids (plus new, ask, show) from the official HN Firebase API.
+2. For each story, fetch the full comment tree in one call from the Algolia HN items endpoint.
+3. Fetch the article and extract readable text (Readability). Skip PDFs and paywalls, mark them "article not readable".
+4. Re-digest only when the story is new, comments grew more than 25%, or the last digest is over 2 hours old.
+5. One model call returns JSON: article TL;DR and key points, one-line digest, camps (title, share, summary, cited comment ids), disagreement pairs, shape tag.
+6. Save to Postgres with model, tokens and timestamp. Pages are statically rendered and revalidated after each run.
+
+**Cron:** Vercel Cron hitting a protected refresh route, or a GitHub Actions schedule if runs exceed Vercel's time limit.
+
+**Pages:** front page with tabs, story page, about (how digests are made), newsletter subscribe, confirm and unsubscribe.
+
+**Later:** search, tags, saving, the newsletter sender.
+
+## Decisions
+1. Story page shows the full HN comment tree.
+2. Light or dark follows the visitor's system setting.
+3. Refresh interval: design only for now, decide later.
