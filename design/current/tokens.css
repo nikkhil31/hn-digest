@@ -22,6 +22,7 @@
   --camp-b: #0E645D; --on-camp-b: #FFFFFF;
   --camp-c: #C339A0; --on-camp-c: #FFFFFF;
   --camp-d: #C37C10; --on-camp-d: #111A1E;
+  --warn: #B42318;        /* stale data, failures: not a camp colour */
   --focus: #4338CA;
   color-scheme: light dark;
 
@@ -51,6 +52,7 @@
     --camp-b: #2CCEB8; --on-camp-b: #0B1013;
     --camp-c: #D848A8; --on-camp-c: #0B1013;
     --camp-d: #FAD281; --on-camp-d: #0B1013;
+    --warn: #FF8A7A;
     --focus: #A8B2FF;
   }
 }
