@@ -19,6 +19,8 @@ The `.dc.html` files need the Design canvas runtime (`support.js`), which is not
 - `Tokens`: palettes with measured contrast, type scale, spacing, components.
 
 ## Decisions
+- **Tabs:** New, Ask, Show, Best and Last 24h are design-only; the first version ships Top (top 30) only.
+- **Warning colour:** `--warn` (its own token, not a camp colour) marks stale data and failures on the `States` board.
 - **Palette B · Mint Paper.** Near-white and greys with a faint green cast, so indigo is the only violet-blue and marks AI-written content. Primary buttons are ink, not indigo. The other candidates (A Slate Indigo, C Iris Fog) put the chrome too close to indigo.
 - **Camps:** four colours (blue, teal, magenta, amber) that differ in lightness as well as hue, and each chip carries a letter A to D.
 - **Type:** Inter Tight for titles, Inter for UI and body, JetBrains Mono for metadata.
@@ -27,6 +29,6 @@ The `.dc.html` files need the Design canvas runtime (`support.js`), which is not
 ## Open assumptions (not yet confirmed)
 - Shape tags: Early = under 3 hours old or under 50 comments; Contested = long back-and-forth between camps; Wide & flat = many top-level replies, little depth.
 - "No comments yet" until a story has 10 comments.
-- Newsletter: double opt-in, daily 07:00 UTC or weekly on Sunday.
+- Newsletter: double opt-in, daily 07:00 UTC or weekly on Sunday, top 10 stories with digests per email.
 - Provenance shows Gemini Flash-Lite (the chosen free model); token counts are illustrative.
 - Stories are kept for 7 days (404 copy on `States`).

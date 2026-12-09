@@ -36,16 +36,16 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 **Stack (decided 2026-12-08):** Next.js on Vercel Hobby, Neon Postgres, free Gemini Flash-Lite for digests. Large-thread model to be decided.
 
 **Pipeline, every 30 minutes, top 30 only (decided):**
-1. Pull top 30 ids (plus new, ask, show) from the official HN Firebase API.
-2. For each story, fetch the full comment tree in one call from the Algolia HN items endpoint.
+1. Pull the top 30 ids from the official HN Firebase API.
+2. For each story, fetch the comment tree in one call from the Algolia HN items endpoint. Very large threads are capped at about 800 comments (all top-level replies first, then depth), and the page says how many were read.
 3. Fetch the article and extract readable text (Readability). Skip PDFs and paywalls, mark them "article not readable".
 4. Re-digest only when the story is new, comments grew more than 25%, or the last digest is over 2 hours old.
 5. One model call returns JSON: article TL;DR and key points, one-line digest, camps (title, share, summary, cited comment ids), disagreement pairs, shape tag.
 6. Save to Postgres with model, tokens and timestamp. Pages are statically rendered and revalidated after each run.
 
-**Cron:** Vercel Cron hitting a protected refresh route, or a GitHub Actions schedule if runs exceed Vercel's time limit.
+**Cron:** an external scheduler (cron-job.org or a GitHub Actions schedule) calls a protected `/api/refresh` route every 30 minutes. Vercel Cron is not used because Hobby runs it only once a day.
 
-**Pages:** front page with tabs, story page, about (how digests are made), newsletter subscribe, confirm and unsubscribe.
+**Pages (first version):** front page (top 30), story page, about (how digests are made). Newsletter subscribe, confirm and unsubscribe come after the digest works. The New, Ask, Show, Best and Last 24h tabs on the canvas are design-only and not in the first version.
 
 **Later:** search, tags, saving, the newsletter sender.
 

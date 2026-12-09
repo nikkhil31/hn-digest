@@ -6,7 +6,7 @@ A public site that lists Hacker News stories, each with an AI-written digest. Ri
 - A ranked front page that mirrors HN order, with a one-line digest on every row.
 - Each story page has a summary of the article, the **camps** the comment thread splits into (with share of the discussion and a jump to the cited comment), a few "A says / B says" disagreements, and the **full comment tree** with camp tags.
 - A newsletter (daily or weekly) comes later.
-- A cron job refreshes the data. The refresh interval is undecided; the plan guesses 15 minutes.
+- An external cron refreshes the top 30 every 30 minutes (Vercel Hobby cron only runs once a day).
 - Search, tags and saving are deferred.
 
 ## Design decisions
@@ -28,4 +28,4 @@ The [Threadwise](https://threadwise-six.vercel.app) site was only a reference fo
 | `docs/plan.md` | Plan: what to borrow, what to do differently, and the build plan. |
 
 ## Status
-Design only. Next step is to decide the refresh interval and stack, then build.
+Design only, no application code yet. Decided stack: Next.js on Vercel Hobby, Neon Postgres, free Gemini Flash-Lite for digests. Refresh every 30 minutes, top 30 only. Next step is the build.
