@@ -1,0 +1,175 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-09T10:00:00Z"
+  },
+  "title": "HN Digest",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2320,
+      "title": "Front page \u00b7 light",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Story.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2960,
+      "title": "Story page \u00b7 light",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "About.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1800,
+      "title": "About \u00b7 how digests are made",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Newsletter.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1110,
+      "title": "Newsletter \u00b7 subscribe, confirm, unsubscribe states"
+    },
+    "FrontDark.dc.html": {
+      "x": 0,
+      "y": 3380,
+      "w": 1440,
+      "h": 2320,
+      "title": "Front page \u00b7 dark",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "StoryDark.dc.html": {
+      "x": 1520,
+      "y": 3380,
+      "w": 1440,
+      "h": 2960,
+      "title": "Story page \u00b7 dark",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "MobileFront.dc.html": {
+      "x": 0,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 front page",
+      "is_interactive": true
+    },
+    "MobileStory.dc.html": {
+      "x": 470,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 story top",
+      "is_interactive": true
+    },
+    "MobileThread.dc.html": {
+      "x": 940,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 Camps tab",
+      "is_interactive": true
+    },
+    "MobileComments.dc.html": {
+      "x": 1410,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 Comments tab",
+      "is_interactive": true
+    },
+    "MobileFrontDark.dc.html": {
+      "x": 1880,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 front page \u00b7 dark",
+      "is_interactive": true
+    },
+    "MobileThreadDark.dc.html": {
+      "x": 2350,
+      "y": 6760,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile \u00b7 Camps tab \u00b7 dark",
+      "is_interactive": true
+    },
+    "Tokens.dc.html": {
+      "x": 0,
+      "y": 8024,
+      "w": 1440,
+      "h": 2380,
+      "title": "Design tokens \u00b7 palettes, type, components"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Story.dc.html",
+    "About.dc.html",
+    "Newsletter.dc.html",
+    "FrontDark.dc.html",
+    "StoryDark.dc.html",
+    "MobileFront.dc.html",
+    "MobileStory.dc.html",
+    "MobileThread.dc.html",
+    "MobileComments.dc.html",
+    "MobileFrontDark.dc.html",
+    "MobileThreadDark.dc.html",
+    "Tokens.dc.html"
+  ],
+  "notes": {
+    "rowLight": {
+      "x": 0,
+      "y": -300,
+      "text": "Desktop \u00b7 light",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "sample": {
+      "x": -720,
+      "y": 0,
+      "text": "All stories, numbers, usernames and comments on this canvas are sample data for design review.",
+      "w": 620,
+      "size": "m",
+      "fill": "gray"
+    },
+    "rowDark": {
+      "x": 0,
+      "y": 3080,
+      "text": "Desktop \u00b7 dark (follows system setting)",
+      "kind": "title1",
+      "maxW": 2960
+    },
+    "rowMobile": {
+      "x": 0,
+      "y": 6460,
+      "text": "Mobile \u00b7 390 \u00d7 844",
+      "kind": "title1",
+      "maxW": 2740
+    },
+    "rowTokens": {
+      "x": 0,
+      "y": 7724,
+      "text": "Design tokens",
+      "kind": "title1",
+      "maxW": 1440
+    }
+  },
+  "designSystems": []
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HN Digest · Mobile story</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Inter+Tight:wght@600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.th{--bg:#F5F8F7;--surface:#FFFFFF;--surface2:#EDF2F0;--ink:#111A1E;--muted:#4A5960;--line:#DCE4E1;--border:#7D8C92;--ai:#4338CA;--ai-fill:#4F46E5;--on-ai:#FFFFFF;--ai-soft:#EFF0FC;--ai-line:#C9CCF3;--fresh:#0B7A6C;--spark:#7A8A90;--ca:#1A377C;--cb:#0E645D;--cc:#C339A0;--cd:#C37C10;--on-ca:#FFFFFF;--on-cb:#FFFFFF;--on-cc:#FFFFFF;--on-cd:#111A1E;--focus:#4338CA;--danger:#B4232A;color-scheme:light;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+.th.dark{--bg:#0B1013;--surface:#11181C;--surface2:#19232A;--ink:#E6EDEA;--muted:#9DABB1;--line:#243038;--border:#687980;--ai:#A8B2FF;--ai-fill:#8B93FA;--on-ai:#0B1013;--ai-soft:#181C36;--ai-line:#2F3566;--fresh:#4FD1B5;--spark:#62737B;--ca:#6B93EF;--cb:#2CCEB8;--cc:#D848A8;--cd:#FAD281;--on-ca:#0B1013;--on-cb:#0B1013;--on-cc:#0B1013;--on-cd:#0B1013;--focus:#A8B2FF;--danger:#FF8F87;color-scheme:dark}
+.th *{box-sizing:border-box}
+.th a{color:inherit}
+.th button{font:inherit;color:inherit;cursor:pointer}
+.th :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.disp{font-family:'Inter Tight',Inter,system-ui,sans-serif}
+.tl{text-decoration:none}.tl:hover{text-decoration:underline;text-underline-offset:3px}
+.u{text-decoration:none}.u:hover{text-decoration:underline;text-underline-offset:3px}
+.tab{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--muted)!important;text-decoration:none;font-weight:500;font-size:14.5px;white-space:nowrap}
+.tab:hover{color:var(--ink)!important;background:var(--surface2)}
+.tab.on{color:var(--ink)!important;background:var(--surface2);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg)!important;font-weight:600;font-size:14.5px;text-decoration:none;border:0;white-space:nowrap}
+.btn:hover{opacity:.88}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:8px;background:transparent;color:var(--ink)!important;font-weight:500;font-size:14.5px;text-decoration:none;border:1px solid var(--border);white-space:nowrap}
+.ghost:hover{background:var(--surface2)}
+.seg{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:13.5px;border-radius:6px}
+.seg[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.ailabel{display:inline-flex;align-items:center;gap:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600;color:var(--ai);background:var(--ai-soft);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;border:1px solid var(--border);color:var(--ink)}
+.tag.ct{background:var(--surface2);border-color:var(--ink)}
+.bar{flex:1;background:var(--spark);border-radius:2px 2px 0 0;min-height:2px}
+.bar.hot{background:var(--ink)}
+.cA{background:var(--ca);color:var(--on-ca)}.cB{background:var(--cb);color:var(--on-cb)}.cC{background:var(--cc);color:var(--on-cc)}.cD{background:var(--cd);color:var(--on-cd)}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600}
+.sk{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sh 1.6s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.field{width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:15px Inter,system-ui,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.d0{border-top:1px solid var(--line)}
+.d1{margin-left:10px;padding-left:20px;border-left:1px solid var(--line)}
+.d2{margin-left:42px;padding-left:20px;border-left:1px solid var(--line)}
+.d3{margin-left:74px;padding-left:20px;border-left:1px solid var(--line)}
+@media (prefers-reduced-motion: reduce){.th *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 390px; height: 844px; overflow-y: auto; position: relative">
+<header style="position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 4px; padding: 4px 8px; min-height: 56px">
+<a href="MobileFront.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; text-decoration: none; font-size: 15px; font-weight: 500; margin-right: auto"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"></path></svg>Front page</a>
+<a href="https://news.ycombinator.com/" aria-label="Open on Hacker News" style="width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5"></path></svg></a>
+</header>
+
+<div style="padding: 16px 16px 0">
+<p class="mono" style="margin: 0; font-size: 12px; color: var(--muted)">#1 · Ask HN · 14h ago by kestrel_9</p>
+<h1 class="disp" style="margin: 8px 0 0; font-size: 25px; line-height: 1.18; font-weight: 700; letter-spacing: -0.02em">Ask HN: Is it still worth learning to code by hand?</h1>
+<dl class="mono" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin: 16px 0 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+<div><dt style="font-size: 11.5px; color: var(--muted)">points</dt><dd style="margin: 2px 0 0; font-size: 16px; font-weight: 500">812</dd></div>
+<div><dt style="font-size: 11.5px; color: var(--muted)">comments</dt><dd style="margin: 2px 0 0; font-size: 16px; font-weight: 500">604</dd></div>
+<div><dt style="font-size: 11.5px; color: var(--muted)">reply depth</dt><dd style="margin: 2px 0 0; font-size: 16px; font-weight: 500">9</dd></div>
+<div><dt style="font-size: 11.5px; color: var(--muted)">peak</dt><dd style="margin: 2px 0 0; font-size: 16px; font-weight: 500">51/h</dd></div>
+<div><dt style="font-size: 11.5px; color: var(--muted)">camps</dt><dd style="margin: 2px 0 0; font-size: 16px; font-weight: 500">4</dd></div>
+<div><dt style="font-size: 11.5px; color: var(--muted)">shape</dt><dd style="margin: 4px 0 0"><span class="tag ct">Contested</span></dd></div>
+</dl>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
+<a class="ghost" href="https://news.ycombinator.com/">Read the post</a>
+<a class="btn" href="https://news.ycombinator.com/">Discuss on HN</a>
+</div>
+</div>
+
+<section aria-labelledby="m-post" style="padding: 24px 16px 0">
+<h2 id="m-post" class="disp" style="margin: 0 0 10px; font-size: 18px; font-weight: 700">What the post asks</h2>
+<div style="background: var(--ai-soft); border: 1px solid var(--ai-line); border-radius: 12px; padding: 16px">
+<span class="ailabel"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg>AI summary of the post</span>
+<p style="margin: 10px 0 0; font-size: 15.5px; line-height: 1.55">Two years into teaching themselves to code, the author asks whether practising by hand is wasted effort now that assistants write most of the boilerplate.</p>
+<ul style="margin: 10px 0 0; padding-left: 18px; font-size: 14.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px">
+<li>About 60% of their time goes on reviewing generated code they only half understand.</li>
+<li>The choice: more data structures, or switch to prompting and product work.</li>
+<li>Not asking whether AI is good, only where the next 500 hours should go.</li>
+</ul>
+<p class="mono" style="margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--ai-line); font-size: 11.5px; line-height: 1.5; color: var(--muted)">Machine-written · read the full post · Claude Haiku 5.5 · 14 min ago</p>
+</div>
+</section>
+
+<section aria-labelledby="m-vs" style="padding: 24px 16px 0">
+<h2 id="m-vs" class="disp" style="margin: 0 0 10px; font-size: 18px; font-weight: 700">Where they disagree</h2>
+<div style="border: 1px solid var(--line); border-radius: 12px; background: var(--surface)">
+<div style="padding: 14px 16px">
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip cA">A</span>Fundamentals says</p>
+<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5">Reviewing AI output takes deep skill, and only building by hand teaches it.</p>
+</div>
+<div style="padding: 14px 16px; border-top: 1px solid var(--line)">
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip cC">C</span>Market value says</p>
+<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5">Review is a smaller, cheaper skill than building, and fewer people are needed for it.</p>
+</div>
+</div>
+<a class="u" href="MobileThread.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500">1 more clash</a>
+</section>
+
+<div style="position: sticky; bottom: 0; margin-top: 16px; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 16px 12px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface2)">
+<a class="seg" href="MobileThread.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none">Camps · 4</a>
+<a class="seg" href="MobileComments.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none">Comments · 604</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { themeClass: (this.props.theme ?? 'light') === 'dark' ? 'th dark' : 'th' };
+  }
+}
+</script>
+</body>
+</html>

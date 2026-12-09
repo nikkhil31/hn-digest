@@ -2,7 +2,7 @@
 
 Status: draft, 2026-12-08. Items marked (guess) need a decision.
 
-Prototype: `design/current/index.html`.
+Design: `design/current/` (approved redesign; previous prototype in `design/archive/plex-prototype/`).
 
 ## In one line
 Threadwise answers "what is the argument in this thread?". HN Digest should answer that **and** "what does the article say?", on a faster, friendlier front page.
