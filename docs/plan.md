@@ -33,9 +33,9 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 8. **Mobile:** camps become a tab above the comments instead of a sidebar.
 
 ## Build plan
-**Stack (guess):** Next.js on Vercel, Postgres (Neon or Supabase), Claude Haiku 5.5 for digests with Sonnet 5.5 for threads over 300 comments.
+**Stack (decided 2026-12-08):** Next.js on Vercel Hobby, Neon Postgres, free Gemini Flash-Lite for digests. Large-thread model to be decided.
 
-**Pipeline, every 15 minutes (guess, interval undecided):**
+**Pipeline, every 30 minutes, top 30 only (decided):**
 1. Pull top 30 ids (plus new, ask, show) from the official HN Firebase API.
 2. For each story, fetch the full comment tree in one call from the Algolia HN items endpoint.
 3. Fetch the article and extract readable text (Readability). Skip PDFs and paywalls, mark them "article not readable".
@@ -52,4 +52,4 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 ## Decisions
 1. Story page shows the full HN comment tree.
 2. Light or dark follows the visitor's system setting.
-3. Refresh interval: design only for now, decide later.
+3. Refresh every 30 minutes, top 30 only, triggered by an external cron (Vercel Hobby cron runs once a day).
