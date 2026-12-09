@@ -185,7 +185,7 @@ body{margin:0}
 </sc-for>
 </div>
 <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 20px">
-<a class="ghost" href="Story.dc.html">Load more threads</a>
+<a class="ghost" href="StoryLink.dc.html">Load more threads</a>
 <span class="mono" style="font-size: 12px; color: var(--muted)">130 more comments · same order as HN</span>
 </div>
 </section>
@@ -230,7 +230,7 @@ body{margin:0}
 </li>
 </sc-for>
 </ol>
-<p class="mono" style="margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--muted); display: flex; gap: 8px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="flex: none; margin-top: 2px; color: var(--ai)"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg><span>Machine-written · read 142 of 142 comments and the article · Gemini Flash-Lite · 1 pass · 11k tokens · 14 min ago</span></p>
+<p class="mono" style="margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--muted); display: flex; gap: 8px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="flex: none; margin-top: 2px; color: var(--ai)"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg><span>Machine-written · {{campProv}} · Gemini Flash-Lite · 1 pass · 11k tokens · 14 min ago</span></p>
 </div>
 </aside>
 </div>
@@ -294,6 +294,7 @@ class Component extends DCLogic {
     return {
       themeClass: theme === 'dark' ? 'th dark' : 'th',
       readable: article === 'readable', unreadable: article !== 'readable',
+      campProv: article === 'readable' ? 'read 142 of 142 comments and the article' : 'read 142 of 142 comments · article not readable',
       unreadableWhy: article === 'paywall' ? 'The article is behind a paywall.' : 'The link is a PDF our reader can’t open.',
       bars: sp.map((v, j) => ({ h: Math.max(2, Math.round(v / max * 22)), cls: Math.abs(j - 3) <= 1 ? 'hot' : '' })),
       camps: campsRaw.map(([k, share, summary, href]) => ({ k, share, summary, href, name: names[k], pressed: sel === k ? 'true' : 'false', pick: pickCamp(k) })),
