@@ -87,11 +87,12 @@ body{margin:0}
 <div style="display: flex; align-items: center; gap: 10px; margin-top: 10px">
 <span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2px; width: 64px; height: 20px"><sc-for list="{{s.bars}}" as="b" hint-placeholder-count="12"><span class="bar {{b.cls}}" style="height: {{b.h}}px"></span></sc-for></span>
 <span class="tag {{s.tagCls}}">{{s.shape}}</span>
-<span class="mono" style="font-size: 12px; color: var(--muted)">{{s.legend}}</span>
 </div>
+<p style="margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted)"><sc-for list="{{s.campList}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="chip c{{c.k}}" style="min-width: 18px; height: 18px; font-size: 11px">{{c.k}}</span>{{c.name}}<span class="mono" style="font-size: 12px">{{c.share}}%</span></span></sc-for></p>
 </sc-if>
 <sc-if value="{{s.noComments}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 10px 0 0; font-size: 14px; color: var(--muted)">No comments yet. A digest starts once the thread has 10 comments.</p>
+<p style="margin: 10px 0 0; font-size: 14.5px; line-height: 1.5"><span class="ailabel" style="margin-right: 6px">Article</span>{{s.article}}</p>
+<p style="margin: 8px 0 0; font-size: 14px; color: var(--muted)">No comments yet. A digest starts once the thread has 10 comments.</p>
 </sc-if>
 <sc-if value="{{s.queued}}" hint-placeholder-val="{{ false }}">
 <div aria-busy="true" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px">
@@ -118,10 +119,20 @@ class Component extends DCLogic {
       { title: 'A month of real coding work on a 30B model running locally', domain: 'tidewater.dev', points: 412, comments: 233, author: 'mpw', age: '6h', digest: 'Open models are good enough for daily work; readers split on whether the hardware ever pays back.', camps: [['A',41],['B',33],['C',26]], shape: 'Contested', sp: [3,8,12,11,9,6,5,3,2,2,1,1] },
       { title: 'Six years of studying maths in the evenings', domain: 'eveningproofs.net', points: 1105, comments: 128, author: 'lemma_7', age: '18h', digest: 'A warm thread. Readers congratulate the author and swap stories about part-time degrees.', camps: [['A',100]], shape: 'Wide & flat', sp: [2,4,5,6,6,5,5,4,4,3,3,2] },
       { title: 'Show HN: Pgweave – branch a Postgres database in under a second', domain: 'github.com/pgweave', points: 298, comments: 87, author: 'dbrandt', age: '5h', digest: 'People like the copy-on-write design but ask what happens under heavy writes.', camps: [['A',46],['B',31],['C',23]], shape: 'Early', sp: [0,2,6,9,7,4,2,1,0,0,0,0] },
-      { title: 'A 1987 Mac game, ported to WebAssembly from the original floppy', domain: 'oldbits.org', points: 64, comments: 0, author: 'mfloppy', age: '22 min', state: 'none' },
+      { title: 'A 1987 Mac game, ported to WebAssembly from the original floppy', domain: 'oldbits.org', points: 64, comments: 0, author: 'mfloppy', age: '22 min', state: 'none', article: 'The author imaged the original 800K disk and runs the game’s 68k code through a small emulator compiled to WebAssembly, sound included.' },
       { title: 'Why I still use an RSS reader in 2026', domain: 'annaleigh.blog', points: 233, comments: 191, author: 'annaleigh', age: '9h', digest: 'Most commenters still use one and share setups; some say newsletters replaced it for good.', camps: [['A',58],['B',27],['C',15]], shape: 'Wide & flat', sp: [1,4,7,8,8,7,6,6,5,4,3,2] },
-      { title: 'EU right-to-repair rules for phones take effect', domain: 'europa-notes.eu', points: 41, comments: 9, author: 'vin_s', age: '35 min', state: 'queued' }
+      { title: 'EU right-to-repair rules for phones take effect', domain: 'europa-notes.eu', points: 41, comments: 14, author: 'vin_s', age: '35 min', state: 'queued' }
     ];
+    const campNames = {
+      'Ask HN: Is it still worth learning to code by hand?': ['Fundamentals first', 'Learn for its own sake', 'Hand-coding is losing value', 'Use AI, keep the skill'],
+      'Unprivileged users can hijack TCP ports on Linux 4.11 and later': ['Patch and mitigate now', 'Turning off IPv6 is a trap'],
+      'A month of real coding work on a 30B model running locally': ['Good enough for daily work', 'Hardware never pays back', 'Privacy is worth the cost'],
+      'Six years of studying maths in the evenings': ['Congratulations and stories'],
+      'Show HN: Pgweave – branch a Postgres database in under a second': ['Clever design', 'How is this different?', 'Worried about heavy writes'],
+      'Why I still use an RSS reader in 2026': ['Still use one daily', 'Feeds replaced it', 'Self-hosted setups'],
+      'Finding a zero-day in a video app’s custom codec': ['Great fuzzing walkthrough', 'Only joining from the browser'],
+      'Postgres 19 adds native temporal tables': ['Native history is overdue', 'History tables were fine']
+    };
     const stories = raw.map((s, i) => {
       const st = s.state || 'ok';
       const max = s.sp ? Math.max(...s.sp, 1) : 1;
@@ -130,7 +141,7 @@ class Component extends DCLogic {
         ...s, rank: i + 1,
         digested: st === 'ok', noComments: st === 'none', queued: st === 'queued',
         campCount: st === 'ok' ? (s.camps.length === 1 ? '1 camp' : s.camps.length + ' camps') : '',
-        legend: (s.camps || []).map(([k, v]) => k + ' ' + v).join(' · '),
+        campList: (s.camps || []).map(([k, share], j) => ({ k, share, name: (campNames[s.title] || [])[j] || '' })),
         bars: (s.sp || []).map((v, j) => ({ h: Math.max(2, Math.round(v / max * 20)), cls: Math.abs(j - peak) <= 1 ? 'hot' : '' })),
         tagCls: s.shape === 'Contested' ? 'ct' : ''
       };

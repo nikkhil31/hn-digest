@@ -112,7 +112,7 @@ body{margin:0}
 <li>The choice is between more data structures and algorithms, or switching to prompting and product work.</li>
 <li>They are not asking whether AI is good, only where their next 500 hours should go.</li>
 </ul>
-<p class="mono" style="margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--ai-line); font-size: 12px; line-height: 1.5; color: var(--muted)">Machine-written · read the full post (412 words) · Claude Haiku 5.5 · 14 min ago · <a class="u" href="About.dc.html" style="color: var(--ai)">How digests are made</a></p>
+<p class="mono" style="margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--ai-line); font-size: 12px; line-height: 1.5; color: var(--muted)">Machine-written · read the full post (412 words) · Gemini Flash-Lite · 14 min ago · <a class="u" href="About.dc.html" style="color: var(--ai)">How digests are made</a></p>
 </div>
 </section>
 
@@ -122,12 +122,12 @@ body{margin:0}
 <sc-for list="{{pairs}}" as="p" hint-placeholder-count="2">
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden">
 <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 8px">
-<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip c{{p.a}}">{{p.a}}</span>{{p.aName}} says</p>
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip c{{p.a}}">{{p.a}}</span>{{p.aName}}</p>
 <p style="margin: 0; font-size: 15.5px; line-height: 1.5">{{p.aSays}}</p>
 <a class="u mono" href="{{p.aHref}}" style="display: inline-flex; align-items: center; min-height: 32px; font-size: 12.5px; color: var(--muted)">See comment by {{p.aUser}} →</a>
 </div>
 <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; border-left: 1px solid var(--line)">
-<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip c{{p.b}}">{{p.b}}</span>{{p.bName}} says</p>
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600"><span class="chip c{{p.b}}">{{p.b}}</span>{{p.bName}}</p>
 <p style="margin: 0; font-size: 15.5px; line-height: 1.5">{{p.bSays}}</p>
 <a class="u mono" href="{{p.bHref}}" style="display: inline-flex; align-items: center; min-height: 32px; font-size: 12.5px; color: var(--muted)">See comment by {{p.bUser}} →</a>
 </div>
@@ -173,7 +173,7 @@ body{margin:0}
 </div>
 <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 20px">
 <a class="ghost" href="Story.dc.html">Load more threads</a>
-<span class="mono" style="font-size: 12px; color: var(--muted)">599 more comments · same order as HN</span>
+<span class="mono" style="font-size: 12px; color: var(--muted)">590 more comments · same order as HN</span>
 </div>
 </section>
 
@@ -217,7 +217,7 @@ body{margin:0}
 </li>
 </sc-for>
 </ol>
-<p class="mono" style="margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--muted); display: flex; gap: 8px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="flex: none; margin-top: 2px; color: var(--ai)"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg><span>Machine-written · read 604 of 604 comments · Claude Sonnet 5.5 (threads over 300 comments) · 2 passes · 41k tokens · 14 min ago</span></p>
+<p class="mono" style="margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--muted); display: flex; gap: 8px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="flex: none; margin-top: 2px; color: var(--ai)"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg><span>Machine-written · read 604 of 604 comments · Gemini Flash-Lite · 2 passes · 41k tokens · 14 min ago</span></p>
 </div>
 </aside>
 </div>
@@ -235,8 +235,8 @@ class Component extends DCLogic {
   constructor(p) { super(p); this.state = { camp: null, collapsed: { c10: true } }; }
   renderVals() {
     const theme = this.props.theme ?? 'dark';
-    const names = { A: 'Fundamentals let you judge AI code', B: 'Learning pays beyond the job', C: 'Hand-coding is losing market value', D: 'Use AI as leverage, keep the skill' };
-    const short = { A: 'Fundamentals', B: 'Learning for its own sake', C: 'Market value is falling', D: 'Leverage' };
+    const names = { A: 'Fundamentals first', B: 'Learn for its own sake', C: 'Hand-coding is losing value', D: 'Use AI, keep the skill' };
+    const short = names;
     const campsRaw = [
       ['A', 38, 'You can’t catch a subtle bug or a bad trade-off you were never taught to see.', '#c1'],
       ['B', 27, 'Hard problems are their own reward and transfer to work you didn’t plan for.', '#c6'],
@@ -291,8 +291,8 @@ class Component extends DCLogic {
       campFilters: [{ label: 'All', pressed: sel ? 'false' : 'true', pick: () => this.setState({ camp: null }) }].concat(['A','B','C','D'].map((k) => ({ label: k, pressed: sel === k ? 'true' : 'false', pick: pickCamp(k) }))),
       hasCamp: !!sel, campSel: sel || '',
       pairs: [
-        { a: 'A', aName: 'Fundamentals', aSays: 'Reviewing AI output takes deep skill, and only building things by hand teaches it.', aUser: 'ravel_t', aHref: '#c1', b: 'C', bName: 'Market value', bSays: 'Review is a smaller, cheaper skill than building, and far fewer people are needed for it.', bUser: 'fennix', bHref: '#c3' },
-        { a: 'B', aName: 'Learning for its own sake', aSays: 'Learn for its own sake; what you pick up transfers in ways you can’t plan.', aUser: 'oakbyte', aHref: '#c6', b: 'C', bName: 'Market value', bSays: 'Learn what keeps you employable. Everything else is a hobby.', bUser: 'fennix', bHref: '#c10' }
+        { a: 'A', aName: 'Fundamentals first', aSays: 'Reviewing AI output takes deep skill, and only building things by hand teaches it.', aUser: 'ravel_t', aHref: '#c1', b: 'C', bName: 'Hand-coding is losing value', bSays: 'Review is a smaller, cheaper skill than building, and far fewer people are needed for it.', bUser: 'fennix', bHref: '#c3' },
+        { a: 'B', aName: 'Learn for its own sake', aSays: 'Learn for its own sake; what you pick up transfers in ways you can’t plan.', aUser: 'oakbyte', aHref: '#c6', b: 'C', bName: 'Hand-coding is losing value', bSays: 'Learn what keeps you employable. Everything else is a hobby.', bUser: 'fennix', bHref: '#c10' }
       ],
       comments
     };
