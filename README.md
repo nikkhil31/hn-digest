@@ -12,8 +12,8 @@ A public site that lists Hacker News stories, each with an AI-written digest. Ri
 ## Design decisions
 - Follows the visitor's system light/dark setting.
 - AI-written content is always clearly labelled, with a provenance line.
-- Indigo accent, used for AI marks.
-- Type: IBM Plex Sans for text, JetBrains Mono for figures and metadata.
+- Palette "Mint Paper": indigo is used only for AI-written content; primary buttons are ink.
+- Type: Inter Tight for titles, Inter for text, JetBrains Mono for figures and metadata.
 - Honest states: "digest queued" and "no comments yet" instead of fake text.
 
 The [Threadwise](https://threadwise-six.vercel.app) site was only a reference for structure (dense ranked list, camps, thread shape). HN Digest has its own identity and also summarises the article.
@@ -21,7 +21,8 @@ The [Threadwise](https://threadwise-six.vercel.app) site was only a reference fo
 ## Layout
 | Path | What it is |
 | --- | --- |
-| `design/current/` | Current clickable prototype (open `index.html` in a browser). Sample data only. |
+| `design/current/` | Approved design: canvas artboard sources, `tokens.css`, palette contrast check. See its README. Sample data only. |
+| `design/archive/plex-prototype/` | Previous clickable prototype (IBM Plex Sans, open `index.html`). |
 | `design/archive/redesign/` | Earlier redesign (AI-native, Space Grotesk and DM Sans). |
 | `design/archive/first-prototype/` | First prototype, rejected as not attractive enough. Includes the newsletter, unsubscribe and email designs. |
 | `docs/plan.md` | Plan: what to borrow, what to do differently, and the build plan. |

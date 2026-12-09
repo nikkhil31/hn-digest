@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HN Digest · Newsletter states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Inter+Tight:wght@600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.th{--bg:#F5F8F7;--surface:#FFFFFF;--surface2:#EDF2F0;--ink:#111A1E;--muted:#4A5960;--line:#DCE4E1;--border:#7D8C92;--ai:#4338CA;--ai-fill:#4F46E5;--on-ai:#FFFFFF;--ai-soft:#EFF0FC;--ai-line:#C9CCF3;--fresh:#0B7A6C;--spark:#7A8A90;--ca:#1A377C;--cb:#0E645D;--cc:#C339A0;--cd:#C37C10;--on-ca:#FFFFFF;--on-cb:#FFFFFF;--on-cc:#FFFFFF;--on-cd:#111A1E;--focus:#4338CA;--danger:#B4232A;color-scheme:light;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+.th.dark{--bg:#0B1013;--surface:#11181C;--surface2:#19232A;--ink:#E6EDEA;--muted:#9DABB1;--line:#243038;--border:#687980;--ai:#A8B2FF;--ai-fill:#8B93FA;--on-ai:#0B1013;--ai-soft:#181C36;--ai-line:#2F3566;--fresh:#4FD1B5;--spark:#62737B;--ca:#6B93EF;--cb:#2CCEB8;--cc:#D848A8;--cd:#FAD281;--on-ca:#0B1013;--on-cb:#0B1013;--on-cc:#0B1013;--on-cd:#0B1013;--focus:#A8B2FF;--danger:#FF8F87;color-scheme:dark}
+.th *{box-sizing:border-box}
+.th a{color:inherit}
+.th button{font:inherit;color:inherit;cursor:pointer}
+.th :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.disp{font-family:'Inter Tight',Inter,system-ui,sans-serif}
+.tl{text-decoration:none}.tl:hover{text-decoration:underline;text-underline-offset:3px}
+.u{text-decoration:none}.u:hover{text-decoration:underline;text-underline-offset:3px}
+.tab{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--muted)!important;text-decoration:none;font-weight:500;font-size:14.5px;white-space:nowrap}
+.tab:hover{color:var(--ink)!important;background:var(--surface2)}
+.tab.on{color:var(--ink)!important;background:var(--surface2);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg)!important;font-weight:600;font-size:14.5px;text-decoration:none;border:0;white-space:nowrap}
+.btn:hover{opacity:.88}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:8px;background:transparent;color:var(--ink)!important;font-weight:500;font-size:14.5px;text-decoration:none;border:1px solid var(--border);white-space:nowrap}
+.ghost:hover{background:var(--surface2)}
+.seg{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:13.5px;border-radius:6px}
+.seg[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.ailabel{display:inline-flex;align-items:center;gap:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600;color:var(--ai);background:var(--ai-soft);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;border:1px solid var(--border);color:var(--ink)}
+.tag.ct{background:var(--surface2);border-color:var(--ink)}
+.bar{flex:1;background:var(--spark);border-radius:2px 2px 0 0;min-height:2px}
+.bar.hot{background:var(--ink)}
+.cA{background:var(--ca);color:var(--on-ca)}.cB{background:var(--cb);color:var(--on-cb)}.cC{background:var(--cc);color:var(--on-cc)}.cD{background:var(--cd);color:var(--on-cd)}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600}
+.sk{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sh 1.6s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.field{width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:15px Inter,system-ui,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.d0{border-top:1px solid var(--line)}
+.d1{margin-left:10px;padding-left:20px;border-left:1px solid var(--line)}
+.d2{margin-left:42px;padding-left:20px;border-left:1px solid var(--line)}
+.d3{margin-left:74px;padding-left:20px;border-left:1px solid var(--line)}
+.m0{border-top:1px solid var(--line)}
+.m1{margin-left:6px;padding-left:14px;border-left:1px solid var(--line)}
+.m2{margin-left:26px;padding-left:14px;border-left:1px solid var(--line)}
+.m3{margin-left:46px;padding-left:14px;border-left:1px solid var(--line)}
+@media (prefers-reduced-motion: reduce){.th *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 1440px; box-sizing: border-box; padding: 56px 64px 64px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+<div>
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">Newsletter flow</p>
+<h1 class="disp" style="margin: 8px 0 0; font-size: 36px; line-height: 1.1; font-weight: 700; letter-spacing: -0.025em">Subscribe, confirm, unsubscribe</h1>
+</div>
+<p style="margin: 0; font-size: 15px; color: var(--muted); max-width: 460px; line-height: 1.5">Double opt-in. Every screen is a full page at /subscribe, /confirm and /unsubscribe. Sample email address.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">1 · Subscribe</p>
+<form style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 16px; flex: 1">
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Get HN Digest by email</h2>
+<p style="margin: -8px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">The top stories, what each article says and where the comments split.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="n1-email" style="font-size: 13.5px; font-weight: 500">Email</label>
+<input id="n1-email" class="field" type="email" autocomplete="email" placeholder="you@example.com">
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 13.5px; font-weight: 500; padding: 0; margin-bottom: 6px">How often</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 8px; background: var(--surface2); font-size: 14px"><input type="radio" name="n1f" checked>Daily, 07:00 UTC</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px"><input type="radio" name="n1f">Weekly, Sunday</label>
+</div>
+</fieldset>
+<button class="btn" type="submit" style="width: 100%">Subscribe</button>
+<p class="mono" style="margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted)">No tracking pixels. One click to leave.</p>
+</form>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">1b · Subscribe, invalid email</p>
+<form style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 16px; flex: 1">
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Get HN Digest by email</h2>
+<p style="margin: -8px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">The top stories, what each article says and where the comments split.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="n2-email" style="font-size: 13.5px; font-weight: 500">Email</label>
+<input id="n2-email" class="field" type="email" value="sam@example" aria-invalid="true" aria-describedby="n2-err" style="border: 2px solid var(--danger)">
+<p id="n2-err" style="margin: 0; font-size: 13.5px; color: var(--danger); display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"></circle><path d="M8 4.8v3.6M8 11h.01"></path></svg>Enter a full address, like you@example.com</p>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 13.5px; font-weight: 500; padding: 0; margin-bottom: 6px">How often</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 8px; background: var(--surface2); font-size: 14px"><input type="radio" name="n2f" checked>Daily, 07:00 UTC</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px"><input type="radio" name="n2f">Weekly, Sunday</label>
+</div>
+</fieldset>
+<button class="btn" type="submit" style="width: 100%">Subscribe</button>
+</form>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">2 · Check your inbox</p>
+<section style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 10px; background: var(--surface2); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2.5 4.5L8 9l5.5-4.5"></path></svg></span>
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Check your inbox</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55">We sent a confirmation link to <strong style="font-weight: 600">sam@example.com</strong>. Your daily digest starts once you click it.</p>
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">The link works for 24 hours.</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 8px">
+<button class="ghost" type="button">Resend link</button>
+<a class="ghost" href="Newsletter.dc.html">Use a different email</a>
+</div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">3 · Confirmed</p>
+<section style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 10px; background: var(--surface2); color: var(--fresh); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"></path></svg></span>
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">You’re subscribed</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55">The first daily digest reaches <strong style="font-weight: 600">sam@example.com</strong> tomorrow at 07:00 UTC.</p>
+<dl class="mono" style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px">
+<dt style="color: var(--muted)">frequency</dt><dd style="margin: 0">daily, 07:00 UTC</dd>
+<dt style="color: var(--muted)">stories</dt><dd style="margin: 0">top 10 with digests</dd>
+</dl>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 8px">
+<a class="btn" href="Main.dc.html">Back to the front page</a>
+<button class="ghost" type="button">Switch to weekly</button>
+</div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">4 · Unsubscribed (one click from the email)</p>
+<form style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">You’re unsubscribed</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55"><strong style="font-weight: 600">sam@example.com</strong> won’t get any more digests. Nothing else to do.</p>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px">
+<legend style="font-size: 13.5px; font-weight: 500; padding: 0; margin-bottom: 6px">Why did you leave? (optional)</legend>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14.5px"><input type="radio" name="n4r">Too many emails</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14.5px"><input type="radio" name="n4r">The digests weren’t useful</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14.5px"><input type="radio" name="n4r">Something else</label>
+</fieldset>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 4px">
+<button class="ghost" type="submit">Send answer</button>
+<a class="u" href="Newsletter.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 500">Undo, keep me subscribed</a>
+</div>
+</form>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">2b · Confirmation link expired</p>
+<form style="background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<h2 class="disp" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">This link has expired</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.55">Confirmation links work for 24 hours. Enter your email and we’ll send a fresh one.</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="n6-email" style="font-size: 13.5px; font-weight: 500">Email</label>
+<input id="n6-email" class="field" type="email" autocomplete="email" value="sam@example.com">
+</div>
+<button class="btn" type="submit" style="width: 100%; margin-top: auto">Send a new link</button>
+</form>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1110}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { themeClass: (this.props.theme ?? 'light') === 'dark' ? 'th dark' : 'th' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HN Digest · Mobile front page · dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Inter+Tight:wght@600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.th{--bg:#F5F8F7;--surface:#FFFFFF;--surface2:#EDF2F0;--ink:#111A1E;--muted:#4A5960;--line:#DCE4E1;--border:#7D8C92;--ai:#4338CA;--ai-fill:#4F46E5;--on-ai:#FFFFFF;--ai-soft:#EFF0FC;--ai-line:#C9CCF3;--fresh:#0B7A6C;--spark:#7A8A90;--ca:#1A377C;--cb:#0E645D;--cc:#C339A0;--cd:#C37C10;--on-ca:#FFFFFF;--on-cb:#FFFFFF;--on-cc:#FFFFFF;--on-cd:#111A1E;--focus:#4338CA;--danger:#B4232A;color-scheme:light;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+.th.dark{--bg:#0B1013;--surface:#11181C;--surface2:#19232A;--ink:#E6EDEA;--muted:#9DABB1;--line:#243038;--border:#687980;--ai:#A8B2FF;--ai-fill:#8B93FA;--on-ai:#0B1013;--ai-soft:#181C36;--ai-line:#2F3566;--fresh:#4FD1B5;--spark:#62737B;--ca:#6B93EF;--cb:#2CCEB8;--cc:#D848A8;--cd:#FAD281;--on-ca:#0B1013;--on-cb:#0B1013;--on-cc:#0B1013;--on-cd:#0B1013;--focus:#A8B2FF;--danger:#FF8F87;color-scheme:dark}
+.th *{box-sizing:border-box}
+.th a{color:inherit}
+.th button{font:inherit;color:inherit;cursor:pointer}
+.th :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.disp{font-family:'Inter Tight',Inter,system-ui,sans-serif}
+.tl{text-decoration:none}.tl:hover{text-decoration:underline;text-underline-offset:3px}
+.u{text-decoration:none}.u:hover{text-decoration:underline;text-underline-offset:3px}
+.tab{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;color:var(--muted)!important;text-decoration:none;font-weight:500;font-size:14.5px;white-space:nowrap}
+.tab:hover{color:var(--ink)!important;background:var(--surface2)}
+.tab.on{color:var(--ink)!important;background:var(--surface2);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg)!important;font-weight:600;font-size:14.5px;text-decoration:none;border:0;white-space:nowrap}
+.btn:hover{opacity:.88}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:8px;background:transparent;color:var(--ink)!important;font-weight:500;font-size:14.5px;text-decoration:none;border:1px solid var(--border);white-space:nowrap}
+.ghost:hover{background:var(--surface2)}
+.seg{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:13.5px;border-radius:6px}
+.seg[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.ailabel{display:inline-flex;align-items:center;gap:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600;color:var(--ai);background:var(--ai-soft);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;border:1px solid var(--border);color:var(--ink)}
+.tag.ct{background:var(--surface2);border-color:var(--ink)}
+.bar{flex:1;background:var(--spark);border-radius:2px 2px 0 0;min-height:2px}
+.bar.hot{background:var(--ink)}
+.cA{background:var(--ca);color:var(--on-ca)}.cB{background:var(--cb);color:var(--on-cb)}.cC{background:var(--cc);color:var(--on-cc)}.cD{background:var(--cd);color:var(--on-cd)}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:600}
+.sk{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sh 1.6s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.field{width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:15px Inter,system-ui,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.d0{border-top:1px solid var(--line)}
+.d1{margin-left:10px;padding-left:20px;border-left:1px solid var(--line)}
+.d2{margin-left:42px;padding-left:20px;border-left:1px solid var(--line)}
+.d3{margin-left:74px;padding-left:20px;border-left:1px solid var(--line)}
+@media (prefers-reduced-motion: reduce){.th *{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 390px; height: 844px; overflow-y: auto; position: relative">
+<header style="position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line)">
+<div style="display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; min-height: 56px">
+<a href="MobileFront.dc.html" aria-label="HN Digest, front page" style="display: flex; align-items: center; gap: 8px; text-decoration: none; min-height: 44px; margin-right: auto">
+<span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 7px; background: var(--ai-fill); color: var(--on-ai); display: grid; place-items: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4.5h10M3 8h7M3 11.5h4.5"></path><path d="M12.5 9.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" stroke-width="1.2"></path></svg></span>
+<span class="disp" style="font-size: 17px; font-weight: 700">HN Digest</span>
+</a>
+<a href="Newsletter.dc.html" aria-label="Subscribe to the newsletter" style="width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2.5 4.5L8 9l5.5-4.5"></path></svg></a>
+<a href="About.dc.html" aria-label="How digests are made" style="width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"></circle><path d="M8 7.2V11M8 5h.01"></path></svg></a>
+</div>
+<nav aria-label="Story lists" style="display: flex; gap: 2px; overflow-x: auto; padding: 0 10px 6px">
+<a class="tab on" href="MobileFront.dc.html" aria-current="page">Top</a>
+<a class="tab" href="MobileFront.dc.html">New</a>
+<a class="tab" href="MobileFront.dc.html">Ask</a>
+<a class="tab" href="MobileFront.dc.html">Show</a>
+<a class="tab" href="MobileFront.dc.html">Best</a>
+<a class="tab" href="MobileFront.dc.html">Last 24h</a>
+</nav>
+</header>
+
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line)">
+<p class="mono" style="margin: 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--fresh)"></span>Updated 12 min ago · next in 18 min</p>
+<div style="display: flex; align-items: center; gap: 10px">
+<p class="mono" style="margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap">27 of 30 digested</p>
+<div aria-hidden="true" style="display: flex; gap: 2px; flex: 1; height: 6px"><span style="flex: 27; background: var(--ai); border-radius: 3px 0 0 3px"></span><span style="flex: 3; background: var(--line); border-radius: 0 3px 3px 0"></span></div>
+</div>
+</div>
+
+<ol style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{stories}}" as="s" hint-placeholder-count="6">
+<li style="padding: 14px 16px 16px; border-bottom: 1px solid var(--line)">
+<p class="mono" style="margin: 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px"><span style="color: var(--ink); font-weight: 600">#{{s.rank}}</span><span>{{s.points}} pts</span><span>{{s.comments}} comments</span><span>{{s.age}}</span></p>
+<h2 class="disp" style="margin: 4px 0 0; font-size: 17px; line-height: 1.3; font-weight: 600"><a class="tl" href="MobileStory.dc.html" style="display: block; min-height: 44px; padding: 2px 0">{{s.title}}</a></h2>
+<p class="mono" style="margin: 0; font-size: 12px; color: var(--muted)">{{s.domain}} · by {{s.author}}</p>
+<sc-if value="{{s.digested}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 10px 0 0; font-size: 14.5px; line-height: 1.5"><span class="ailabel" style="margin-right: 6px">Digest · {{s.campCount}}</span>{{s.digest}}</p>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 10px">
+<span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2px; width: 64px; height: 20px"><sc-for list="{{s.bars}}" as="b" hint-placeholder-count="12"><span class="bar {{b.cls}}" style="height: {{b.h}}px"></span></sc-for></span>
+<span class="tag {{s.tagCls}}">{{s.shape}}</span>
+<span class="mono" style="font-size: 12px; color: var(--muted)">{{s.legend}}</span>
+</div>
+</sc-if>
+<sc-if value="{{s.noComments}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 10px 0 0; font-size: 14px; color: var(--muted)">No comments yet. A digest starts once the thread has 10 comments.</p>
+</sc-if>
+<sc-if value="{{s.queued}}" hint-placeholder-val="{{ false }}">
+<div aria-busy="true" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px">
+<p style="margin: 0; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="ailabel">Digest queued</span>ready in about 5 min</p>
+<div class="sk" style="width: 90%"></div>
+<div class="sk" style="width: 55%"></div>
+</div>
+</sc-if>
+</li>
+</sc-for>
+</ol>
+<div style="padding: 16px">
+<a class="ghost" href="MobileFront.dc.html" style="width: 100%">Show ranks 9–30</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'dark';
+    const raw = [
+      { title: 'Ask HN: Is it still worth learning to code by hand?', domain: 'news.ycombinator.com', points: 812, comments: 604, author: 'kestrel_9', age: '14h', digest: 'Most say fundamentals matter more now, because someone still has to judge what the assistant wrote.', camps: [['A',38],['B',27],['C',21],['D',14]], shape: 'Contested', sp: [2,5,9,14,12,10,8,7,6,4,3,2] },
+      { title: 'Unprivileged users can hijack TCP ports on Linux 4.11 and later', domain: 'seclists.org', points: 657, comments: 152, author: 'acoss', age: '15h', digest: 'Commenters trade mitigations and argue whether disabling IPv6 is a sane stopgap.', camps: [['A',71],['B',29]], shape: 'Wide & flat', sp: [1,3,6,9,8,6,4,3,2,2,1,1] },
+      { title: 'A month of real coding work on a 30B model running locally', domain: 'tidewater.dev', points: 412, comments: 233, author: 'mpw', age: '6h', digest: 'Open models are good enough for daily work; readers split on whether the hardware ever pays back.', camps: [['A',41],['B',33],['C',26]], shape: 'Contested', sp: [3,8,12,11,9,6,5,3,2,2,1,1] },
+      { title: 'Six years of studying maths in the evenings', domain: 'eveningproofs.net', points: 1105, comments: 128, author: 'lemma_7', age: '18h', digest: 'A warm thread. Readers congratulate the author and swap stories about part-time degrees.', camps: [['A',100]], shape: 'Wide & flat', sp: [2,4,5,6,6,5,5,4,4,3,3,2] },
+      { title: 'Show HN: Pgweave – branch a Postgres database in under a second', domain: 'github.com/pgweave', points: 298, comments: 87, author: 'dbrandt', age: '5h', digest: 'People like the copy-on-write design but ask what happens under heavy writes.', camps: [['A',46],['B',31],['C',23]], shape: 'Early', sp: [0,2,6,9,7,4,2,1,0,0,0,0] },
+      { title: 'A 1987 Mac game, ported to WebAssembly from the original floppy', domain: 'oldbits.org', points: 64, comments: 0, author: 'mfloppy', age: '22 min', state: 'none' },
+      { title: 'Why I still use an RSS reader in 2026', domain: 'annaleigh.blog', points: 233, comments: 191, author: 'annaleigh', age: '9h', digest: 'Most commenters still use one and share setups; some say newsletters replaced it for good.', camps: [['A',58],['B',27],['C',15]], shape: 'Wide & flat', sp: [1,4,7,8,8,7,6,6,5,4,3,2] },
+      { title: 'EU right-to-repair rules for phones take effect', domain: 'europa-notes.eu', points: 41, comments: 9, author: 'vin_s', age: '35 min', state: 'queued' }
+    ];
+    const stories = raw.map((s, i) => {
+      const st = s.state || 'ok';
+      const max = s.sp ? Math.max(...s.sp, 1) : 1;
+      const peak = s.sp ? s.sp.indexOf(max) : 0;
+      return {
+        ...s, rank: i + 1,
+        digested: st === 'ok', noComments: st === 'none', queued: st === 'queued',
+        campCount: st === 'ok' ? (s.camps.length === 1 ? '1 camp' : s.camps.length + ' camps') : '',
+        legend: (s.camps || []).map(([k, v]) => k + ' ' + v).join(' · '),
+        bars: (s.sp || []).map((v, j) => ({ h: Math.max(2, Math.round(v / max * 20)), cls: Math.abs(j - peak) <= 1 ? 'hot' : '' })),
+        tagCls: s.shape === 'Contested' ? 'ct' : ''
+      };
+    });
+    return { themeClass: theme === 'dark' ? 'th dark' : 'th', stories };
+  }
+}
+</script>
+</body>
+</html>
