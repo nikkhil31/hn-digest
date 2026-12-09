@@ -86,7 +86,7 @@ body{margin:0}
 </li>
 </sc-for>
 </ol>
-<p class="mono" style="margin: 12px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--muted)">Machine-written · read 604 of 604 comments · Claude Sonnet 5.5 · 2 passes · 14 min ago</p>
+<p class="mono" style="margin: 12px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--muted)">Machine-written · read 604 of 604 comments · Gemini Flash-Lite · 2 passes · 14 min ago</p>
 </section>
 </sc-if>
 
@@ -126,10 +126,10 @@ class Component extends DCLogic {
     const tab = this.state.tab || (this.props.tab ?? 'camps');
     const sel = this.state.camp;
     const campsRaw = [
-      ['A', 38, 'Fundamentals let you judge AI code', 'You can’t catch a subtle bug or a bad trade-off you were never taught to see.', 'ravel_t'],
-      ['B', 27, 'Learning pays beyond the job', 'Hard problems are their own reward and transfer to work you didn’t plan for.', 'oakbyte'],
-      ['C', 21, 'Hand-coding is losing market value', 'Implementation speed is no longer scarce; architecture and taste are what get paid.', 'fennix'],
-      ['D', 14, 'Use AI as leverage, keep the skill', 'People who pair real skill with the tools ship faster than purists on either side.', 'mdl_ops']
+      ['A', 38, 'Fundamentals first', 'You can’t catch a subtle bug or a bad trade-off you were never taught to see.', 'ravel_t'],
+      ['B', 27, 'Learn for its own sake', 'Hard problems are their own reward and transfer to work you didn’t plan for.', 'oakbyte'],
+      ['C', 21, 'Hand-coding is losing value', 'Implementation speed is no longer scarce; architecture and taste are what get paid.', 'fennix'],
+      ['D', 14, 'Use AI, keep the skill', 'People who pair real skill with the tools ship faster than purists on either side.', 'mdl_ops']
     ];
     const pickCamp = (k) => () => this.setState({ camp: sel === k ? null : k });
     const tree = [
