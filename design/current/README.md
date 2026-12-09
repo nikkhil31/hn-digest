@@ -12,7 +12,8 @@ Approved redesign, made on a Claude Design canvas on 2026-12-09. All stories, nu
 The `.dc.html` files need the Design canvas runtime (`support.js`), which is not in this repo, so they do not render when opened directly. View them on the canvas: https://claude.ai/artifact/7dcAfz22t22dVoKTc18qju (private to the owner). Treat them as readable reference for markup, copy and states when building the real pages.
 
 ## Artboards
-- Desktop light: `Main` (front page), `Story`, `About`, `Newsletter` (subscribe, invalid, check inbox, expired, confirmed, unsubscribed).
+- Desktop light: `Main` (front page), `Story` (Ask HN post), `StoryLink` (link post with article summary), `StoryLinkPaywall` (article not readable), `About`, `Newsletter` (subscribe, invalid, check inbox, expired, confirmed, unsubscribed).
+- `States`: refresh failed, story left the top 30, loading, 404, huge thread partly read, digest failed.
 - Desktop dark: `FrontDark`, `StoryDark`.
 - Mobile 390x844: `MobileFront`, `MobileStory`, `MobileThread` (Camps tab), `MobileComments`, plus dark `MobileFrontDark` and `MobileThreadDark`.
 - `Tokens`: palettes with measured contrast, type scale, spacing, components.
@@ -27,4 +28,5 @@ The `.dc.html` files need the Design canvas runtime (`support.js`), which is not
 - Shape tags: Early = under 3 hours old or under 50 comments; Contested = long back-and-forth between camps; Wide & flat = many top-level replies, little depth.
 - "No comments yet" until a story has 10 comments.
 - Newsletter: double opt-in, daily 07:00 UTC or weekly on Sunday.
-- Model names and token counts in the provenance footer are illustrative.
+- Provenance shows Gemini Flash-Lite (the chosen free model); token counts are illustrative.
+- Stories are kept for 7 days (404 copy on `States`).
