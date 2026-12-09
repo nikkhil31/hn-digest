@@ -1,6 +1,6 @@
 # HN Digest plan: learning from Threadwise
 
-Status: draft, 2026-12-08. Items marked (guess) need a decision.
+Status: updated 2026-12-09. Items marked (default) are working defaults that can still change.
 
 Design: `design/current/` (approved redesign; previous prototype in `design/archive/plex-prototype/`).
 
@@ -26,7 +26,7 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 1. **Summarise the article too.** The story page leads with a TL;DR and key points from the article, then the discussion.
 2. **Disagreements as pairs.** Besides camps, show 2 or 3 "A says / B says" clashes.
 3. **Full comment tree.** Decided: show the full comment tree with camp tags, "cited in digest" marks and collapsible replies.
-4. **Tabs:** Top, New, Ask, Show, Best, plus a "Last 24h" view.
+4. **Tabs:** Top, New, Ask, Show, Best, plus a "Last 24h" view (designed; the first version ships Top only).
 5. **Freshness:** "Updated 12 min ago, next refresh in 18 min" in the header.
 6. **Own identity:** indigo AI marks and sans titles instead of serif and orange.
 7. **Newsletter** slot in the footer and story page (daily or weekly), from the earlier design.
@@ -42,14 +42,16 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 4. Re-digest only when the story is new, comments grew more than 25%, or the last digest is over 2 hours old.
 5. One model call returns JSON: article TL;DR and key points, one-line digest, camps (title, share, summary, cited comment ids), disagreement pairs, shape tag.
 6. Save to Postgres with model, tokens and timestamp. Pages are statically rendered and revalidated after each run.
+7. Delete stories (and their digests) older than 7 days; their pages then show the 404 state (default).
 
 **Cron:** an external scheduler (cron-job.org or a GitHub Actions schedule) calls a protected `/api/refresh` route every 30 minutes. Vercel Cron is not used because Hobby runs it only once a day.
 
 **Pages (first version):** front page (top 30), story page, about (how digests are made). Newsletter subscribe, confirm and unsubscribe come after the digest works. The New, Ask, Show, Best and Last 24h tabs on the canvas are design-only and not in the first version.
 
-**Later:** search, tags, saving, the newsletter sender.
+**Later:** search, tags, saving, the newsletter sender (top 10 stories with digests per email, default).
 
 ## Decisions
 1. Story page shows the full HN comment tree.
 2. Light or dark follows the visitor's system setting.
 3. Refresh every 30 minutes, top 30 only, triggered by an external cron (Vercel Hobby cron runs once a day).
+4. Working defaults, not yet confirmed: stories kept 7 days; newsletter emails carry the top 10 stories.
