@@ -44,6 +44,24 @@
       "h": 1110,
       "title": "Newsletter \u00b7 subscribe, confirm, unsubscribe states"
     },
+    "StoryLink.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 2600,
+      "title": "Story page \u00b7 link post with article summary",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "StoryLinkPaywall.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 2600,
+      "title": "Story page \u00b7 article not readable",
+      "expand": "fill",
+      "is_interactive": true
+    },
     "FrontDark.dc.html": {
       "x": 0,
       "y": 3380,
@@ -116,6 +134,14 @@
       "w": 1440,
       "h": 2380,
       "title": "Design tokens \u00b7 palettes, type, components"
+    },
+    "States.dc.html": {
+      "x": 3040,
+      "y": 3380,
+      "w": 1440,
+      "h": 1700,
+      "title": "Edge states \u00b7 stale, dropped, loading, 404, partial read, failed",
+      "expand": "fill"
     }
   },
   "order": [
@@ -123,8 +149,11 @@
     "Story.dc.html",
     "About.dc.html",
     "Newsletter.dc.html",
+    "StoryLink.dc.html",
+    "StoryLinkPaywall.dc.html",
     "FrontDark.dc.html",
     "StoryDark.dc.html",
+    "States.dc.html",
     "MobileFront.dc.html",
     "MobileStory.dc.html",
     "MobileThread.dc.html",
@@ -139,7 +168,7 @@
       "y": -300,
       "text": "Desktop \u00b7 light",
       "kind": "title1",
-      "maxW": 6000
+      "maxW": 9040
     },
     "sample": {
       "x": -720,
@@ -154,7 +183,7 @@
       "y": 3080,
       "text": "Desktop \u00b7 dark (follows system setting)",
       "kind": "title1",
-      "maxW": 2960
+      "maxW": 4480
     },
     "rowMobile": {
       "x": 0,

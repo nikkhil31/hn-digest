@@ -78,7 +78,7 @@ body{margin:0}
 <section style="padding: 56px 0 40px; max-width: 760px">
 <p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">About HN Digest</p>
 <h1 class="disp" style="margin: 10px 0 0; font-size: 48px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em">How digests are made</h1>
-<p style="margin: 18px 0 0; font-size: 19px; line-height: 1.55; color: var(--ink)">Every 15 minutes we read the Hacker News front page, the article each story links to and every comment under it. Then a model writes two short answers: what the article says, and where the thread splits.</p>
+<p style="margin: 18px 0 0; font-size: 19px; line-height: 1.55; color: var(--ink)">Every 30 minutes we read the Hacker News front page, the article each story links to and the comments under it. Then a model writes two short answers: what the article says, and where the thread splits.</p>
 <p style="margin: 12px 0 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Everything marked in indigo is machine-written. Everything else, the titles, points, comments and order, comes straight from Hacker News.</p>
 </section>
 
@@ -88,7 +88,7 @@ body{margin:0}
 <li style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px">
 <p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">01</p>
 <h3 style="margin: 8px 0 0; font-size: 16px; font-weight: 600">Fetch the lists</h3>
-<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">Top 30, New, Ask, Show and Best from the official Hacker News API.</p>
+<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">The top 30 stories from the official Hacker News API.</p>
 </li>
 <li style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px">
 <p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">02</p>
@@ -98,7 +98,7 @@ body{margin:0}
 <li style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px">
 <p class="mono" style="margin: 0; font-size: 12.5px; color: var(--muted)">03</p>
 <h3 style="margin: 8px 0 0; font-size: 16px; font-weight: 600">Read the whole thread</h3>
-<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">The full comment tree, every reply, in HN order. No sampling.</p>
+<p style="margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted)">Every top-level reply and the replies under it, in HN order. Very large threads are capped at about 800 comments, and the page says how many were read.</p>
 </li>
 <li style="background: var(--ai-soft); border: 1px solid var(--ai-line); border-radius: 12px; padding: 18px">
 <p class="mono" style="margin: 0; font-size: 12.5px; color: var(--ai)">04 · AI</p>
@@ -132,7 +132,7 @@ body{margin:0}
 <div style="display: flex; align-items: center; gap: 10px; margin-top: 10px">
 <span class="mono" style="font-size: 12px; font-weight: 600; color: var(--muted)">2</span>
 <div aria-hidden="true" style="display: flex; gap: 2px; width: 160px; height: 6px"><span class="cA" style="width: 52%; border-radius: 2px"></span><span class="cB" style="width: 48%; border-radius: 2px"></span></div>
-<span class="mono" style="font-size: 12px; color: var(--muted)">A 52% · B 48%</span>
+<span style="display: inline-flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted)"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="chip cA" style="min-width: 18px; height: 18px; font-size: 11px">A</span>Native history is overdue<span class="mono" style="font-size: 12px">52%</span></span><span style="display: inline-flex; align-items: center; gap: 6px"><span class="chip cB" style="min-width: 18px; height: 18px; font-size: 11px">B</span>History tables were fine<span class="mono" style="font-size: 12px">48%</span></span></span>
 </div>
 </div>
 <div>
@@ -153,7 +153,7 @@ body{margin:0}
 <li>Its comments grew by more than 25%.</li>
 <li>The last digest is more than 2 hours old.</li>
 </ul>
-<p class="mono" style="margin: 12px 0 0; font-size: 12px; color: var(--muted)">15-minute refresh interval is a proposal</p>
+<p class="mono" style="margin: 12px 0 0; font-size: 12px; color: var(--muted)">Refresh runs every 30 minutes</p>
 </div>
 <div style="border-top: 2px solid var(--ink); padding-top: 16px">
 <h2 class="disp" style="margin: 0; font-size: 20px; font-weight: 700">What it gets wrong</h2>
@@ -167,11 +167,11 @@ body{margin:0}
 <div style="border-top: 2px solid var(--ink); padding-top: 16px">
 <h2 class="disp" style="margin: 0; font-size: 20px; font-weight: 700">Which models</h2>
 <ul style="margin: 12px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.55; display: flex; flex-direction: column; gap: 6px">
-<li>Claude Haiku 5.5 for most stories.</li>
-<li>Claude Sonnet 5.5 for threads over 300 comments.</li>
+<li>Gemini Flash-Lite for every story, on the free tier.</li>
+<li>Very large threads may move to a bigger model later.</li>
 <li>The model, tokens and passes are printed under every digest.</li>
 </ul>
-<p class="mono" style="margin: 12px 0 0; font-size: 12px; color: var(--muted)">Planned stack, not final</p>
+<p class="mono" style="margin: 12px 0 0; font-size: 12px; color: var(--muted)">Large-thread model still to be decided</p>
 </div>
 </section>
 

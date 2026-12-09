@@ -93,27 +93,28 @@ body{margin:0}
 <div style="font-size: 12px; color: var(--muted); display: flex; justify-content: flex-end; align-items: center; gap: 2px"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"></path></svg>{{s.points}}</div>
 </div>
 <div style="min-width: 0">
-<h2 class="disp" style="margin: 0; font-size: 19px; line-height: 1.32; font-weight: 600; letter-spacing: -0.01em"><a class="tl" href="Story.dc.html">{{s.title}}</a></h2>
+<h2 class="disp" style="margin: 0; font-size: 19px; line-height: 1.32; font-weight: 600; letter-spacing: -0.01em"><a class="tl" href="{{s.href}}">{{s.title}}</a></h2>
 <p class="mono" style="margin: 5px 0 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px">
-<span>{{s.domain}}</span><span>{{s.points}} points</span><a class="u" href="Story.dc.html">{{s.comments}} comments</a><span>by {{s.author}}</span><span>{{s.age}}</span>
+<span>{{s.domain}}</span><span>{{s.points}} points</span><a class="u" href="{{s.href}}">{{s.comments}} comments</a><span>by {{s.author}}</span><span>{{s.age}}</span>
 </p>
 <sc-if value="{{s.digested}}" hint-placeholder-val="{{ true }}">
 <div style="margin-top: 10px; max-width: 74ch">
 <p style="margin: 0; font-size: 15px; line-height: 1.55"><span class="ailabel" style="margin-right: 8px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z"></path></svg>Digest · {{s.campCount}}</span>{{s.digest}}</p>
-<div style="display: flex; align-items: center; gap: 12px; margin-top: 10px">
+<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px">
 <div aria-hidden="true" style="display: flex; gap: 2px; width: 220px; height: 6px">
 <sc-for list="{{s.camps}}" as="c" hint-placeholder-count="3"><span class="c{{c.k}}" style="width: {{c.share}}%; border-radius: 2px"></span></sc-for>
 </div>
-<p class="mono" style="margin: 0; font-size: 12px; color: var(--muted)">{{s.legend}}</p>
+<p style="margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted)"><sc-for list="{{s.camps}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="chip c{{c.k}}" style="min-width: 18px; height: 18px; font-size: 11px">{{c.k}}</span>{{c.name}}<span class="mono" style="font-size: 12px">{{c.share}}%</span></span></sc-for></p>
 </div>
 </div>
 </sc-if>
 <sc-if value="{{s.noComments}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 10px 0 0; font-size: 14.5px; color: var(--muted); display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"></path></svg>No comments yet. A digest starts once the thread has 10 comments.</p>
+<p style="margin: 10px 0 0; max-width: 74ch; font-size: 15px; line-height: 1.55"><span class="ailabel" style="margin-right: 8px">Article</span>{{s.article}}</p>
+<p style="margin: 8px 0 0; font-size: 14.5px; color: var(--muted); display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"></path></svg>No comments yet. A digest starts once the thread has 10 comments.</p>
 </sc-if>
 <sc-if value="{{s.queued}}" hint-placeholder-val="{{ false }}">
 <div aria-busy="true" style="margin-top: 10px; max-width: 74ch; display: flex; flex-direction: column; gap: 8px">
-<p style="margin: 0; font-size: 14.5px; color: var(--muted); display: flex; align-items: center; gap: 8px"><span class="ailabel">Digest queued</span>Reading 9 comments and the article · ready in about 5 min</p>
+<p style="margin: 0; font-size: 14.5px; color: var(--muted); display: flex; align-items: center; gap: 8px"><span class="ailabel">Digest queued</span>Reading 14 comments and the article · ready in about 5 min</p>
 <div class="sk" style="width: 88%"></div>
 <div class="sk" style="width: 52%"></div>
 </div>
@@ -178,23 +179,34 @@ class Component extends DCLogic {
       { title: 'A month of real coding work on a 30B model running locally', domain: 'tidewater.dev', points: 412, comments: 233, author: 'mpw', age: '6h', digest: 'Open models are good enough for daily work, readers agree; they split on whether $3,000 of hardware ever pays back against a subscription.', camps: [['A',41],['B',33],['C',26]], shape: 'Contested', depth: 7, sp: [3,8,12,11,9,6,5,3,2,2,1,1] },
       { title: 'Six years of studying maths in the evenings', domain: 'eveningproofs.net', points: 1105, comments: 128, author: 'lemma_7', age: '18h', digest: 'A warm thread. Readers congratulate the author and swap stories about part-time degrees and study groups.', camps: [['A',100]], shape: 'Wide & flat', depth: 3, sp: [2,4,5,6,6,5,5,4,4,3,3,2] },
       { title: 'Show HN: Pgweave – branch a Postgres database in under a second', domain: 'github.com/pgweave', points: 298, comments: 87, author: 'dbrandt', age: '5h', digest: 'People like the copy-on-write design but ask how it differs from existing branching tools and what happens under heavy writes.', camps: [['A',46],['B',31],['C',23]], shape: 'Early', depth: 5, sp: [0,2,6,9,7,4,2,1,0,0,0,0] },
-      { title: 'A 1987 Mac game, ported to WebAssembly from the original floppy', domain: 'oldbits.org', points: 64, comments: 0, author: 'mfloppy', age: '22 min', state: 'none' },
+      { title: 'A 1987 Mac game, ported to WebAssembly from the original floppy', domain: 'oldbits.org', points: 64, comments: 0, author: 'mfloppy', age: '22 min', state: 'none', article: 'The author imaged the original 800K disk and runs the game’s 68k code through a small emulator compiled to WebAssembly, sound included.' },
       { title: 'Why I still use an RSS reader in 2026', domain: 'annaleigh.blog', points: 233, comments: 191, author: 'annaleigh', age: '9h', digest: 'Most commenters still use one and share their setups; a smaller group says newsletters and social feeds replaced it for good.', camps: [['A',58],['B',27],['C',15]], shape: 'Wide & flat', depth: 4, sp: [1,4,7,8,8,7,6,6,5,4,3,2] },
-      { title: 'EU right-to-repair rules for phones take effect', domain: 'europa-notes.eu', points: 41, comments: 9, author: 'vin_s', age: '35 min', state: 'queued' },
+      { title: 'EU right-to-repair rules for phones take effect', domain: 'europa-notes.eu', points: 41, comments: 14, author: 'vin_s', age: '35 min', state: 'queued' },
       { title: 'Finding a zero-day in a video app’s custom codec', domain: 'fuzzlog.net', points: 242, comments: 43, author: 'mtly', age: '11h', digest: 'Readers praise the fuzzing walkthrough; many recall the app’s security history and say they only join calls from the browser now.', camps: [['A',64],['B',36]], shape: 'Early', depth: 3, sp: [1,2,5,6,5,4,3,2,1,1,1,0] },
       { title: 'Postgres 19 adds native temporal tables', domain: 'postgresql.org', points: 389, comments: 142, author: 'tpetrov', age: '8h', digest: 'Broad approval of the feature; the argument is whether application-level history tables were ever the wrong approach.', camps: [['A',52],['B',48]], shape: 'Contested', depth: 8, sp: [1,5,9,10,9,8,7,5,4,3,2,1] }
     ];
+    const campNames = {
+      'Ask HN: Is it still worth learning to code by hand?': ['Fundamentals first', 'Learn for its own sake', 'Hand-coding is losing value', 'Use AI, keep the skill'],
+      'Unprivileged users can hijack TCP ports on Linux 4.11 and later': ['Patch and mitigate now', 'Turning off IPv6 is a trap'],
+      'A month of real coding work on a 30B model running locally': ['Good enough for daily work', 'Hardware never pays back', 'Privacy is worth the cost'],
+      'Six years of studying maths in the evenings': ['Congratulations and stories'],
+      'Show HN: Pgweave – branch a Postgres database in under a second': ['Clever design', 'How is this different?', 'Worried about heavy writes'],
+      'Why I still use an RSS reader in 2026': ['Still use one daily', 'Feeds replaced it', 'Self-hosted setups'],
+      'Finding a zero-day in a video app’s custom codec': ['Great fuzzing walkthrough', 'Only joining from the browser'],
+      'Postgres 19 adds native temporal tables': ['Native history is overdue', 'History tables were fine']
+    };
     let list = raw.map((s, i) => {
       const st = s.state || 'ok';
       const max = s.sp ? Math.max(...s.sp, 1) : 1;
       const peak = s.sp ? s.sp.indexOf(max) : 0;
       return {
         ...s, rank: i + 1,
+        href: s.title.startsWith('Ask HN: Is it still') ? 'Story.dc.html' : s.title.startsWith('Postgres 19') ? 'StoryLink.dc.html' : 'https://news.ycombinator.com/',
         digested: st === 'ok', noComments: st === 'none', queued: st === 'queued',
         hasShape: st === 'ok', noShape: st !== 'ok',
         shapeEmpty: st === 'none' ? 'No thread yet' : 'Shape after first digest',
         campCount: st === 'ok' ? (s.camps.length === 1 ? '1 camp' : s.camps.length + ' camps') : '',
-        camps: (s.camps || []).map(([k, share]) => ({ k, share })),
+        camps: (s.camps || []).map(([k, share], j) => ({ k, share, name: (campNames[s.title] || [])[j] || '' })),
         legend: (s.camps || []).map(([k, share]) => k + ' ' + share + '%').join(' · '),
         bars: (s.sp || []).map((v, j) => ({ h: Math.max(2, Math.round(v / max * 32)), cls: Math.abs(j - peak) <= 1 ? 'hot' : '' })),
         shapeText: s.shape ? 'Comment activity, peak in hour ' + (peak + 1) + '. ' + s.shape + ', reply depth ' + s.depth + '.' : '',
