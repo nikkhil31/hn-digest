@@ -1,6 +1,7 @@
 import {
-  pgTable, integer, text, timestamp, boolean, jsonb, serial, primaryKey, index,
+  pgTable, integer, text, timestamp, boolean, jsonb, serial, primaryKey, index, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const stories = pgTable("stories", {
   hnId: integer("hn_id").primaryKey(),
@@ -84,4 +85,7 @@ export const refreshRuns = pgTable("refresh_runs", {
   aiCallsByFeed: jsonb("ai_calls_by_feed").$type<Record<string, number>>().notNull().default({}),
   errors: jsonb("errors").$type<string[]>().notNull().default([]),
   ok: boolean("ok").notNull().default(false),
-});
+}, () => [
+  // at most one unfinished run at a time (see startRun)
+  uniqueIndex("refresh_runs_one_active").on(sql`(true)`).where(sql`finished_at is null`),
+]);

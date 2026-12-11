@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { selectComments, stripHtml } from "@/lib/ai/select";
 import { cleanDigest, digestSchema } from "@/lib/ai/schema";
 import { flattenComments } from "@/lib/hn/algolia";
-import { extractFromHtml, isSafeUrl } from "@/lib/article/extract";
+import { extractFromHtml, fetchArticle, isSafeUrl, resolvesPublic } from "@/lib/article/extract";
 import { makeDigest } from "@/lib/ai/gemini";
 import { isAuthorized } from "@/lib/auth";
 import { cleanCommentHtml } from "@/lib/sanitize";
@@ -81,6 +81,24 @@ describe("misc safety", () => {
     expect(isSafeUrl("http://localhost:3000")).toBe(false);
     expect(isSafeUrl("file:///etc/passwd")).toBe(false);
     expect(isSafeUrl("https://example.com/a")).toBe(true);
+    expect(isSafeUrl("http://100.64.0.1/")).toBe(false);
+    expect(isSafeUrl("http://2130706433/")).toBe(false); // 127.0.0.1 in decimal
+    expect(isSafeUrl("https://example.com:6379/")).toBe(false);
+  });
+  it("ssrf guard checks DNS and every redirect hop", async () => {
+    expect(await resolvesPublic("https://evil.example/", async () => ["10.0.0.5"])).toBe(false);
+    expect(await resolvesPublic("https://ok.example/", async () => ["93.184.216.34"])).toBe(true);
+    const real = globalThis.fetch;
+    const seen: string[] = [];
+    globalThis.fetch = (async (u: string) => {
+      seen.push(u);
+      return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data" } });
+    }) as typeof fetch;
+    try {
+      const r = await fetchArticle("https://ok.example/a", async () => ["93.184.216.34"]);
+      expect(r).toEqual({ ok: false, reason: "unsafe url" });
+      expect(seen).toEqual(["https://ok.example/a"]);
+    } finally { globalThis.fetch = real; }
   });
   it("sanitises comment html", () => {
     const out = cleanCommentHtml('<p>hi<script>x()</script><a href="javascript:alert(1)">l</a><a href="https://e.com">ok</a></p>');

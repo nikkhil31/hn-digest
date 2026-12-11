@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { readdirSync, readFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { runRefresh, type Deps } from "@/lib/refresh/run";
@@ -93,6 +93,42 @@ describe("refresh run", () => {
     await db.insert(schema.refreshRuns).values({ aiCalls: 400, aiCallsByFeed: { top: 220, best: 60, new: 100 }, startedAt: NOW });
     const r = await runRefresh(deps());
     expect(r.aiCalls).toBe(0);
+  });
+
+  it("refuses to start while another run is active, but takes over a stale one", async () => {
+    await db.insert(schema.refreshRuns).values({ startedAt: new Date(NOW.getTime() - 30_000) });
+    const r = await runRefresh(deps());
+    expect(r.skipped).toBe(true);
+    expect(r.aiCalls).toBe(0);
+    await db.update(schema.refreshRuns).set({ startedAt: new Date(NOW.getTime() - 10 * 60_000) });
+    const r2 = await runRefresh(deps());
+    expect(r2.skipped).toBeUndefined();
+    expect(r2.digestsMade).toBe(2);
+  });
+
+  it("saves AI usage as it goes, so a killed run still counts", async () => {
+    let calls = 0;
+    await runRefresh(deps({
+      generate: async () => {
+        calls++;
+        if (calls === 2) {
+          const [run] = await db.select().from(schema.refreshRuns);
+          expect(run.finishedAt).toBeNull();
+          expect(run.aiCalls).toBe(2);
+        }
+        return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      },
+    }));
+    expect(calls).toBe(2);
+  });
+
+  it("closes the run even when the database fails mid-run", async () => {
+    await db.execute(sql`drop table feed_ranks`);
+    const r = await runRefresh(deps());
+    expect(r.ok).toBe(false);
+    const [run] = await db.select().from(schema.refreshRuns);
+    expect(run.finishedAt).not.toBeNull();
+    expect(r.errors.join()).toMatch(/run aborted/);
   });
 
   it("returns 401 without the secret", async () => {
