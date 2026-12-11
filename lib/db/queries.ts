@@ -1,0 +1,100 @@
+import { asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { db } from "./client";
+import { comments, commentCamps, digests, feedRanks, refreshRuns, stories } from "./schema";
+import type { Feed } from "../hn/firebase";
+import { dayStart, emptyUsage, type Usage } from "../ai/budget";
+
+export type StoryRow = typeof stories.$inferSelect;
+export type DigestRow = typeof digests.$inferSelect;
+
+export async function upsertStories(rows: (typeof stories.$inferInsert)[]) {
+  if (!rows.length) return;
+  await db().insert(stories).values(rows).onConflictDoUpdate({
+    target: stories.hnId,
+    set: {
+      title: sql`excluded.title`, url: sql`excluded.url`, domain: sql`excluded.domain`,
+      points: sql`excluded.points`, commentCount: sql`excluded.comment_count`, lastSeenAt: sql`now()`,
+    },
+  });
+}
+
+export async function replaceFeedRanks(feed: Feed, ids: number[]) {
+  await db().delete(feedRanks).where(eq(feedRanks.feed, feed));
+  if (ids.length) await db().insert(feedRanks).values(ids.map((storyId, i) => ({ feed, storyId, rank: i + 1 })));
+}
+
+export async function digestsFor(ids: number[]) {
+  if (!ids.length) return new Map<number, DigestRow>();
+  const rows = await db().select().from(digests).where(inArray(digests.storyId, ids));
+  return new Map(rows.map((r) => [r.storyId, r]));
+}
+
+export async function saveComments(rows: (typeof comments.$inferInsert)[]) {
+  for (let i = 0; i < rows.length; i += 500) {
+    await db().insert(comments).values(rows.slice(i, i + 500)).onConflictDoUpdate({
+      target: comments.hnId,
+      set: { text: sql`excluded.text`, depth: sql`excluded.depth`, dead: sql`excluded.dead` },
+    });
+  }
+}
+
+export async function saveDigest(row: typeof digests.$inferInsert) {
+  const { storyId, ...rest } = row;
+  await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: { ...rest, createdAt: sql`now()` } });
+}
+
+export async function markFailed(storyId: number, prevFails: number) {
+  await saveDigest({ storyId, status: "failed", failCount: prevFails + 1 });
+}
+
+export async function replaceCommentCamps(storyId: number, camps: { citedCommentIds: number[] }[]) {
+  await db().delete(commentCamps).where(eq(commentCamps.storyId, storyId));
+  const rows = camps.flatMap((c, campIndex) => c.citedCommentIds.map((commentId) => ({ commentId, storyId, campIndex })));
+  if (rows.length) await db().insert(commentCamps).values(rows).onConflictDoNothing();
+}
+
+export async function usageToday(now = new Date()): Promise<Usage> {
+  const rows = await db().select({ byFeed: refreshRuns.aiCallsByFeed, n: refreshRuns.aiCalls })
+    .from(refreshRuns).where(gte(refreshRuns.startedAt, dayStart(now)));
+  const u = emptyUsage();
+  for (const r of rows) {
+    u.total += r.n;
+    for (const f of ["top", "best", "new"] as const) u.byFeed[f] += r.byFeed?.[f] ?? 0;
+  }
+  return u;
+}
+
+export async function startRun() {
+  const [r] = await db().insert(refreshRuns).values({}).returning({ id: refreshRuns.id });
+  return r.id;
+}
+export async function finishRun(id: number, v: Partial<typeof refreshRuns.$inferInsert>) {
+  await db().update(refreshRuns).set({ ...v, finishedAt: new Date() }).where(eq(refreshRuns.id, id));
+}
+export async function lastGoodRun() {
+  const [r] = await db().select().from(refreshRuns).where(eq(refreshRuns.ok, true)).orderBy(desc(refreshRuns.finishedAt)).limit(1);
+  return r ?? null;
+}
+
+export async function feedList(feed: Feed) {
+  return db().select({ story: stories, digest: digests, rank: feedRanks.rank })
+    .from(feedRanks)
+    .innerJoin(stories, eq(feedRanks.storyId, stories.hnId))
+    .leftJoin(digests, eq(digests.storyId, stories.hnId))
+    .where(eq(feedRanks.feed, feed))
+    .orderBy(asc(feedRanks.rank));
+}
+
+export async function storyPage(id: number) {
+  const [story] = await db().select().from(stories).where(eq(stories.hnId, id)).limit(1);
+  if (!story) return null;
+  const [digest] = await db().select().from(digests).where(eq(digests.storyId, id)).limit(1);
+  const cs = await db().select().from(comments).where(eq(comments.storyId, id)).orderBy(asc(comments.hnId));
+  const tags = await db().select().from(commentCamps).where(eq(commentCamps.storyId, id));
+  return { story, digest: digest ?? null, comments: cs, cited: tags };
+}
+
+export async function digestedCount(feed: Feed) {
+  const rows = await feedList(feed);
+  return { total: rows.length, digested: rows.filter((r) => r.digest?.status === "ready").length };
+}
