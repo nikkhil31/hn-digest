@@ -1,0 +1,32 @@
+import Link from "next/link";
+import type { Feed } from "@/lib/hn/firebase";
+import { minutesSince } from "@/lib/format";
+
+const TABS: { feed: Feed; href: string; label: string }[] = [
+  { feed: "top", href: "/", label: "Top" },
+  { feed: "new", href: "/new", label: "New" },
+  { feed: "best", href: "/best", label: "Best" },
+];
+
+export function Header({ active, lastRun }: { active?: Feed; lastRun?: Date | null }) {
+  const mins = lastRun ? minutesSince(lastRun) : null;
+  const stale = mins === null || mins > 120;
+  return (
+    <header className="top">
+      <div className="wrap">
+        <Link className="logo disp" href="/" aria-label="HN Digest, front page"><i aria-hidden="true">HN</i>HN Digest</Link>
+        <nav className="tabs" aria-label="Story lists">
+          {TABS.map((t) => (
+            <Link key={t.feed} className="tab" href={t.href} aria-current={active === t.feed ? "page" : undefined}>{t.label}</Link>
+          ))}
+        </nav>
+        {lastRun !== undefined && (
+          <p className="fresh mono">
+            <span className={`dot${stale ? " stale" : ""}`} aria-hidden="true" />
+            {mins === null ? "Not refreshed yet" : mins < 60 ? `Updated ${Math.max(mins, 1)} min ago` : `Last updated ${Math.round(mins / 60)}h ago`}
+          </p>
+        )}
+      </div>
+    </header>
+  );
+}
