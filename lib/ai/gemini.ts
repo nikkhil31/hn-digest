@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { digestSchema, cleanDigest, type CleanDigest } from "./schema";
+import { parseDigest, cleanDigest, DIGEST_JSON_SCHEMA, type CleanDigest } from "./schema";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
 import type { SelComment } from "./select";
 
@@ -22,7 +22,7 @@ export function geminiGenerate(apiKey: string): Generate {
       const res = await ai.models.generateContent({
         model: MODEL,
         contents: user,
-        config: { systemInstruction: system, responseMimeType: "application/json", temperature: 0.3 },
+        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: DIGEST_JSON_SCHEMA, temperature: 0.3 },
       });
       return {
         text: res.text ?? "",
@@ -37,17 +37,22 @@ export function geminiGenerate(apiKey: string): Generate {
   };
 }
 
-/** One call, one retry on bad JSON. 429 throws RateLimitError so the run can stop. */
-export async function makeDigest(input: DigestInput, generate: Generate): Promise<DigestOutput> {
-  const user = buildUserPrompt(input);
+export type DigestOptions = {
+  /** Called before every model call (attempt 0, 1). Return false to skip it, e.g. when the daily budget is spent. */
+  beforeCall?: (attempt: number) => boolean;
+};
+
+/** One call, one retry on bad or suspicious output. 429 throws RateLimitError so the run can stop. */
+export async function makeDigest(input: DigestInput, generate: Generate, opts: DigestOptions = {}): Promise<DigestOutput> {
   const validIds = new Set(input.comments.map((c) => c.hnId));
   let tokensIn = 0, tokensOut = 0, calls = 0, lastErr = "bad output";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await generate(SYSTEM_PROMPT, user);
+    if (opts.beforeCall && !opts.beforeCall(attempt)) { lastErr = `${lastErr}; retry skipped (budget)`; break; }
+    const r = await generate(SYSTEM_PROMPT, buildUserPrompt(input)); // fresh nonce each attempt
     calls++; tokensIn += r.tokensIn; tokensOut += r.tokensOut;
     try {
-      const parsed = digestSchema.parse(JSON.parse(r.text));
-      return { digest: cleanDigest(parsed, validIds), tokensIn, tokensOut, calls };
+      const parsed = parseDigest(r.text);
+      return { digest: cleanDigest(parsed, validIds, !!input.articleText), tokensIn, tokensOut, calls };
     } catch (e) {
       lastErr = e instanceof Error ? e.message : "bad output";
     }
