@@ -11,7 +11,7 @@ export const digestSchema = z.object({
       summary: z.string().min(1).max(500),
       cited_comment_ids: z.array(z.number().int()).max(6).default([]),
     }))
-    .max(5)
+    .max(4)
     .default([]),
   disagreements: z
     .array(z.object({ topic: z.string().max(120), a: z.string().max(300), b: z.string().max(300) }))

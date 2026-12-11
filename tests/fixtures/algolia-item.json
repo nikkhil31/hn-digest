@@ -1,0 +1,6 @@
+{"id":1,"type":"story","children":[
+ {"id":101,"type":"comment","author":"a","text":"<p>top</p>","created_at_i":1,"children":[
+   {"id":102,"type":"comment","author":"b","text":"reply","created_at_i":2,"children":[
+     {"id":103,"type":"comment","author":"c","text":"deep","created_at_i":3,"children":[]}]},
+   {"id":105,"type":"comment","author":null,"text":null,"created_at_i":2,"children":[]}]},
+ {"id":104,"type":"comment","author":"d","text":"second","created_at_i":4,"children":[]}]}

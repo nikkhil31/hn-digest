@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { storyPage, lastGoodRun } from "@/lib/db/queries";
+import { Header } from "@/components/Header";
+import { CommentTree } from "@/components/CommentTree";
+import { Provenance } from "@/components/Provenance";
+import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
+
+export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateStaticParams() { return []; }
+
+async function load(raw: string) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  try { return await storyPage(id); } catch { return null; }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const d = await load((await params).id);
+  return { title: d?.story.title ?? "Story not found", description: d?.digest?.oneLiner ?? undefined };
+}
+
+export default async function StoryPage({ params }: { params: Promise<{ id: string }> }) {
+  const d = await load((await params).id);
+  if (!d) notFound();
+  const { story, digest, comments, cited } = d;
+  const run = await lastGoodRun().catch(() => null);
+  const campOf = new Map<number, number>();
+  for (const t of cited) if (!campOf.has(t.commentId)) campOf.set(t.commentId, t.campIndex);
+  const citedIds = new Set(cited.map((t) => t.commentId));
+  const camps = digest?.camps ?? [];
+  const hnUrl = `https://news.ycombinator.com/item?id=${story.hnId}`;
+  const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
+  const hasDigest = !!digest?.oneLiner;
+  return (
+    <>
+      <Header lastRun={run?.finishedAt ?? null} />
+      <main id="main" className="wrap" style={{ paddingTop: 32, paddingBottom: 48 }}>
+        <h1 className="disp" style={{ margin: 0, fontSize: 30, lineHeight: 1.2, letterSpacing: "-.02em" }}>{story.title}</h1>
+        <p className="stats mono" style={{ margin: "10px 0 0" }}>
+          <span>{story.points} points</span><span>{story.commentCount} comments</span>
+          {maxDepth > 0 && <span>depth {maxDepth}</span>}
+          {story.domain && <span>{story.domain}</span>}
+          <span>{age(story.createdAt)} ago</span>
+          <a className="u" href={hnUrl} rel="noopener noreferrer">Discuss on HN ↗</a>
+          {story.url && <a className="u" href={story.url} rel="noopener noreferrer nofollow">Read article ↗</a>}
+        </p>
+
+        {!hasDigest && (
+          <p className="panel muted" style={{ marginTop: 24 }} role="status">
+            {digest?.status === "failed" ? "Digest unavailable. It will be retried on the next refresh."
+              : story.commentCount === 0 ? "No comments yet."
+              : "Digest queued. Check back after the next refresh."}
+          </p>
+        )}
+
+        <div className="story-grid" style={{ marginTop: 24 }}>
+          <div style={{ minWidth: 0 }}>
+            {hasDigest && (
+              <section className="ai-panel" aria-labelledby="tldr">
+                <h2 id="tldr" style={{ margin: 0, fontSize: 16 }}><span className="ailabel">AI digest</span> <span style={{ marginLeft: 8 }}>{digest!.oneLiner}</span></h2>
+                {digest!.status === "article_unreadable" ? (
+                  <p className="muted" style={{ marginBottom: 0 }}>The article could not be read, so this digest covers the discussion only.</p>
+                ) : digest!.articleTldr ? (
+                  <>
+                    <p style={{ marginBottom: 8 }}>{digest!.articleTldr}</p>
+                    {digest!.keyPoints && digest!.keyPoints.length > 0 && <ul style={{ margin: 0, paddingLeft: 20 }}>{digest!.keyPoints.map((k, i) => <li key={i}>{k}</li>)}</ul>}
+                  </>
+                ) : null}
+                <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
+              </section>
+            )}
+            <section aria-labelledby="comments-h" style={{ marginTop: 32 }}>
+              <h2 id="comments-h" className="disp" style={{ fontSize: 22, margin: "0 0 8px" }}>Comments</h2>
+              {comments.length === 0
+                ? <p className="muted">{story.commentCount === 0 ? "No comments yet." : "Comments have not been fetched yet."}</p>
+                : <CommentTree comments={comments} campOf={campOf} citedIds={citedIds} />}
+            </section>
+          </div>
+
+          <aside aria-label="Where the thread splits" style={{ position: "sticky", top: 80 }}>
+            {camps.length > 0 && (
+              <section className="ai-panel">
+                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}><span className="ailabel">Camps</span></h2>
+                <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, marginBottom: 16 }}>
+                  {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
+                </div>
+                <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
+                  {camps.map((c, i) => (
+                    <li key={i}>
+                      <p style={{ margin: 0, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
+                        <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title}<span className="mono muted" style={{ marginLeft: "auto", fontWeight: 400 }}>{c.share}%</span>
+                      </p>
+                      <p style={{ margin: "4px 0" }}>{c.summary}</p>
+                      <p style={{ margin: 0, fontSize: 13 }}>
+                        {c.citedCommentIds.map((id, j) => <a key={id} className="u" href={`#c${id}`} style={{ marginRight: 10 }}>Jump to comment {j + 1}</a>)}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+                {digest!.disagreements && digest!.disagreements.length > 0 && (
+                  <div style={{ marginTop: 20 }}>
+                    <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Where they disagree</h3>
+                    {digest!.disagreements.map((x, i) => (
+                      <p key={i} style={{ margin: "0 0 10px", fontSize: 14 }}><strong>{x.topic}</strong><br />A: {x.a}<br />B: {x.b}</p>
+                    ))}
+                  </div>
+                )}
+                <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
+              </section>
+            )}
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}
