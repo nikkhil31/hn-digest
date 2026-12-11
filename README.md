@@ -1,31 +1,20 @@
 # HN Digest
 
-A public site that lists Hacker News stories, each with an AI-written digest. Right now this repo holds the **design work only**; there is no application code yet.
+A public site that lists Hacker News stories (Top, New, Best) with an AI digest of the article and of where the comment thread splits. Next.js on Vercel, Neon Postgres, Drizzle, Gemini Flash-Lite (free AI Studio key).
 
-## The idea
-- A ranked front page that mirrors HN order, with a one-line digest on every row.
-- Each story page has a summary of the article, the **camps** the comment thread splits into (with share of the discussion and a jump to the cited comment), a few "A says / B says" disagreements, and the **full comment tree** with camp tags.
-- A newsletter (daily or weekly) comes later.
-- An external cron refreshes the top 30 every 30 minutes (Vercel Hobby cron only runs once a day).
-- Search, tags and saving are deferred.
+## Setup
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL` (Neon), `GEMINI_API_KEY` (Google AI Studio) and `REFRESH_SECRET` (any long random string).
+3. `npm run db:migrate` to create the tables.
+4. `npm run dev`, then trigger a refresh: `curl -H "Authorization: Bearer $REFRESH_SECRET" http://localhost:3000/api/refresh`
 
-## Design decisions
-- Follows the visitor's system light/dark setting.
-- AI-written content is always clearly labelled, with a provenance line.
-- Palette "Mint Paper": indigo is used only for AI-written content; primary buttons are ink.
-- Type: Inter Tight for titles, Inter for text, JetBrains Mono for figures and metadata.
-- Honest states: "digest queued" and "no comments yet" instead of fake text.
+## Scripts
+`npm test` (unit and integration, in-process Postgres), `npm run typecheck`, `npm run lint`, `npm run build`, `npm run db:generate` after schema changes.
 
-The [Threadwise](https://threadwise-six.vercel.app) site was only a reference for structure (dense ranked list, camps, thread shape). HN Digest has its own identity and also summarises the article.
+## Refresh
+`/api/refresh` needs the bearer secret and is called every 30 minutes by cron-job.org (Vercel Hobby cron is once a day). `.github/workflows/refresh-fallback.yml` is a disabled fallback. `/api/health` shows the last good run and today's AI call count.
 
 ## Layout
-| Path | What it is |
-| --- | --- |
-| `design/current/` | Approved design: canvas artboard sources, `tokens.css`, palette contrast check. See its README. Sample data only. |
-| `design/archive/plex-prototype/` | Previous clickable prototype (IBM Plex Sans, open `index.html`). |
-| `design/archive/redesign/` | Earlier redesign (AI-native, Space Grotesk and DM Sans). |
-| `design/archive/first-prototype/` | First prototype, rejected as not attractive enough. Includes the newsletter, unsubscribe and email designs. |
-| `docs/plan.md` | Plan: what to borrow, what to do differently, and the build plan. |
+`app/` pages and API routes, `components/`, `lib/` (db, hn, article, ai, refresh), `tests/`, `drizzle/` migrations, `design/` prototypes and tokens, `docs/` plan.
 
-## Status
-Design only, no application code yet. Decided stack: Next.js on Vercel Hobby, Neon Postgres, free Gemini Flash-Lite for digests. Refresh every 30 minutes, top 30 only. Next step is the build.
+Specs: `docs/plan.md`. Digest budget: 400 AI calls a day (Top 220, Best 60, New 100 soft limits).

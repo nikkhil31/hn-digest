@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "refresh_runs_one_active" ON "refresh_runs" USING btree ((true)) WHERE finished_at is null;
