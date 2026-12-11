@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "./client";
 import { comments, commentCamps, digests, feedRanks, refreshRuns, stories } from "./schema";
 import type { Feed } from "../hn/firebase";
@@ -43,8 +43,9 @@ export async function saveDigest(row: typeof digests.$inferInsert) {
   await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: { ...rest, createdAt: sql`now()` } });
 }
 
-export async function markFailed(storyId: number, prevFails: number) {
-  await saveDigest({ storyId, status: "failed", failCount: prevFails + 1 });
+/** Record a failure. The comment count is stored so that, once retries are used up, the next attempt waits for real growth. */
+export async function markFailed(storyId: number, prevFails: number, commentCount: number) {
+  await saveDigest({ storyId, status: "failed", failCount: prevFails + 1, commentCountAtDigest: commentCount });
 }
 
 export async function replaceCommentCamps(storyId: number, camps: { citedCommentIds: number[] }[]) {
@@ -64,9 +65,25 @@ export async function usageToday(now = new Date()): Promise<Usage> {
   return u;
 }
 
-export async function startRun() {
-  const [r] = await db().insert(refreshRuns).values({}).returning({ id: refreshRuns.id });
-  return r.id;
+/** A run that has not finished after this long was killed (function timeout) and no longer holds the lock. */
+export const STALE_RUN_MS = 3 * 60_000;
+
+/**
+ * Start a run, or return null if another run is still active. The partial unique index
+ * refresh_runs_one_active allows only one row with finished_at null, so two overlapping calls
+ * cannot both start (they would double-spend the AI budget and collide on feed_ranks).
+ */
+export async function startRun(now = new Date()): Promise<number | null> {
+  await db().update(refreshRuns)
+    .set({ finishedAt: now, errors: ["abandoned: run did not finish (likely function timeout)"] })
+    .where(and(isNull(refreshRuns.finishedAt), lt(refreshRuns.startedAt, new Date(now.getTime() - STALE_RUN_MS))));
+  const rows = await db().insert(refreshRuns).values({ startedAt: now }).onConflictDoNothing().returning({ id: refreshRuns.id });
+  return rows[0]?.id ?? null;
+}
+
+/** Persist AI usage as it happens, so calls made by a run that gets killed still count toward the daily cap. */
+export async function saveRunUsage(id: number, aiCalls: number, aiCallsByFeed: Record<string, number>) {
+  await db().update(refreshRuns).set({ aiCalls, aiCallsByFeed }).where(eq(refreshRuns.id, id));
 }
 export async function finishRun(id: number, v: Partial<typeof refreshRuns.$inferInsert>) {
   await db().update(refreshRuns).set({ ...v, finishedAt: new Date() }).where(eq(refreshRuns.id, id));
@@ -96,7 +113,7 @@ export async function storyPage(id: number) {
 
 export async function digestedCount(feed: Feed) {
   const rows = await feedList(feed);
-  return { total: rows.length, digested: rows.filter((r) => r.digest?.status === "ready").length };
+  return { total: rows.length, digested: rows.filter((r) => !!r.digest?.oneLiner).length };
 }
 
 export async function activityFor(ids: number[]) {

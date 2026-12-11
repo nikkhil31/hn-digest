@@ -22,6 +22,7 @@ describe("needsDigest", () => {
     ["new+top uses top rule", ["new", "top"], 110, ex({ createdAt: ago(3) }), true],
     ["failed, 2 fails", ["top"], 10, ex({ status: "failed", failCount: 2 }), true],
     ["failed, 3 fails", ["top"], 10, ex({ status: "failed", failCount: 3 }), false],
+    ["failed, 3 fails, then grew 30%", ["top"], 130, ex({ status: "failed", failCount: 3 }), true],
     ["queued", ["best"], 10, ex({ status: "queued" }), true],
     ["no feeds", [], 10, null, false],
   ] as const)("%s", (_n, feeds, count, existing, want) => {

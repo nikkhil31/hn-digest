@@ -30,9 +30,10 @@ export function needsDigest(input: {
   if (feed === "new" && commentCount < MIN_COMMENTS_NEW) return false;
 
   if (!existing || existing.status === "queued") return true;
-  if (existing.status === "failed") return existing.failCount < MAX_FAILS;
+  // failed: retry up to MAX_FAILS times, then wait for the normal re-digest trigger below
+  if (existing.status === "failed" && existing.failCount < MAX_FAILS) return true;
 
-  // a digest exists (ready or article_unreadable)
+  // a digest exists (ready or article_unreadable), or retries are used up (failed)
   if (feed === "new") return false; // never re-digest while only in New
   const base = existing.commentCountAtDigest ?? 0;
   const grew = commentCount > base;

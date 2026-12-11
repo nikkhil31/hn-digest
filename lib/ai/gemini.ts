@@ -5,6 +5,8 @@ import type { SelComment } from "./select";
 
 export const MODEL = "gemini-flash-lite-latest";
 
+export const CALL_TIMEOUT_MS = 20_000;
+
 export class RateLimitError extends Error {}
 
 export type DigestInput = {
@@ -22,7 +24,10 @@ export function geminiGenerate(apiKey: string): Generate {
       const res = await ai.models.generateContent({
         model: MODEL,
         contents: user,
-        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: DIGEST_JSON_SCHEMA, temperature: 0.3 },
+        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: DIGEST_JSON_SCHEMA, temperature: 0.3,
+          // keep one story well inside the 60s function limit; a timed-out call still counts against the budget
+          abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+        },
       });
       return {
         text: res.text ?? "",
@@ -39,7 +44,7 @@ export function geminiGenerate(apiKey: string): Generate {
 
 export type DigestOptions = {
   /** Called before every model call (attempt 0, 1). Return false to skip it, e.g. when the daily budget is spent. */
-  beforeCall?: (attempt: number) => boolean;
+  beforeCall?: (attempt: number) => boolean | Promise<boolean>;
 };
 
 /** One call, one retry on bad or suspicious output. 429 throws RateLimitError so the run can stop. */
@@ -47,7 +52,7 @@ export async function makeDigest(input: DigestInput, generate: Generate, opts: D
   const validIds = new Set(input.comments.map((c) => c.hnId));
   let tokensIn = 0, tokensOut = 0, calls = 0, lastErr = "bad output";
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (opts.beforeCall && !opts.beforeCall(attempt)) { lastErr = `${lastErr}; retry skipped (budget)`; break; }
+    if (opts.beforeCall && !(await opts.beforeCall(attempt))) { lastErr = `${lastErr}; retry skipped (budget)`; break; }
     const r = await generate(SYSTEM_PROMPT, buildUserPrompt(input)); // fresh nonce each attempt
     calls++; tokensIn += r.tokensIn; tokensOut += r.tokensOut;
     try {

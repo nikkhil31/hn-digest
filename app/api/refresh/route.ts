@@ -20,6 +20,7 @@ async function handle(req: Request) {
     fetchFeedIds, fetchItem, fetchComments, fetchArticle,
     generate: geminiGenerate(key), now: () => new Date(),
   });
+  if (summary.skipped) return NextResponse.json(summary, { status: 409 });
   for (const p of ["/", "/new", "/best", "/about"]) revalidatePath(p);
   revalidatePath("/s/[id]", "page");
   return NextResponse.json(summary);

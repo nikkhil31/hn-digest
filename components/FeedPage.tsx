@@ -19,7 +19,7 @@ export async function FeedPage({ feed }: { feed: Feed }) {
     [rows, run] = await Promise.all([feedList(feed), lastGoodRun()]);
     activity = await activityFor(rows.map((r) => r.story.hnId));
   } catch { failed = true; }
-  const digested = rows.filter((r) => r.digest?.status === "ready").length;
+  const digested = rows.filter((r) => !!r.digest?.oneLiner).length;
   const lastRun = run?.finishedAt ?? null;
   return (
     <>
