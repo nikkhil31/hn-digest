@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
+import { setDbForTests } from "@/lib/db/client";
+import * as schema from "@/lib/db/schema";
+import { runRefresh, type Deps } from "@/lib/refresh/run";
+import { RateLimitError } from "@/lib/ai/gemini";
+import { GET } from "@/app/api/refresh/route";
+
+let db: ReturnType<typeof drizzle<typeof schema>>;
+
+beforeEach(async () => {
+  const pg = new PGlite();
+  db = drizzle(pg, { schema });
+  for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql")).sort()) {
+    for (const stmt of readFileSync(`drizzle/${f}`, "utf8").split("--> statement-breakpoint")) await pg.exec(stmt);
+  }
+  setDbForTests(db);
+});
+
+const NOW = new Date("2026-12-11T12:00:00Z");
+const item = (id: number, o: Record<string, unknown> = {}) => ({ id, type: "story", title: `S${id}`, url: `https://ex.com/${id}`, by: "u", score: 10, descendants: 6, time: 1_700_000_000, ...o });
+const comment = (id: number) => ({ hnId: id, parentId: null, author: "a", text: `c${id}`, createdAt: NOW, depth: 0, dead: false });
+const goodJson = (ids: number[]) => JSON.stringify({
+  one_liner: "ok", article_tldr: "t",
+  camps: [{ title: "A", share: 60, summary: "s", cited_comment_ids: [ids[0]] }, { title: "B", share: 40, summary: "s", cited_comment_ids: [ids[1]] }],
+});
+
+function deps(over: Partial<Deps> & { items?: Record<number, unknown>; top?: number[] } = {}): Deps {
+  const items = over.items ?? { 1: item(1), 2: item(2) };
+  return {
+    fetchFeedIds: async (f) => (f === "top" ? over.top ?? [1, 2] : []),
+    fetchItem: async (id) => (items[id] ?? null) as never,
+    fetchComments: async () => [comment(11), comment(12)],
+    fetchArticle: async () => ({ ok: true, title: "t", text: "article text" }),
+    generate: async () => ({ text: goodJson([11, 12]), tokensIn: 5, tokensOut: 5 }),
+    now: () => NOW,
+    ...over,
+  };
+}
+
+describe("refresh run", () => {
+  it("digests top stories and records the run", async () => {
+    const r = await runRefresh(deps());
+    expect(r.digestsMade).toBe(2);
+    expect(r.aiCalls).toBe(2);
+    const d = await db.select().from(schema.digests);
+    expect(d.every((x) => x.status === "ready")).toBe(true);
+    expect((await db.select().from(schema.feedRanks)).length).toBe(2);
+    expect((await db.select().from(schema.commentCamps)).length).toBeGreaterThan(0);
+  });
+
+  it("stops the run on a 429 and leaves the rest queued", async () => {
+    let n = 0;
+    const r = await runRefresh(deps({ generate: async () => { if (n++ === 1) throw new RateLimitError("429"); return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 }; } }));
+    expect(r.digestsMade).toBe(1);
+    expect(r.errors.join()).toMatch(/rate limited/);
+    expect((await db.select().from(schema.digests)).length).toBe(1);
+  });
+
+  it("marks an unreadable article but still digests the discussion", async () => {
+    await runRefresh(deps({ fetchArticle: async () => ({ ok: false, reason: "pdf" }) }));
+    const d = await db.select().from(schema.digests);
+    expect(d[0].status).toBe("article_unreadable");
+    expect(d[0].oneLiner).toBe("ok");
+  });
+
+  it("handles a zero-comment story with an unreadable article without an AI call", async () => {
+    const r = await runRefresh(deps({
+      items: { 1: item(1, { descendants: 0 }) }, top: [1],
+      fetchArticle: async () => ({ ok: false, reason: "paywall" }),
+    }));
+    expect(r.aiCalls).toBe(0);
+    expect((await db.select().from(schema.digests))[0].status).toBe("article_unreadable");
+  });
+
+  it("retries a failed digest on the next run", async () => {
+    let bad = true;
+    const d = deps({ items: { 1: item(1) }, top: [1], generate: async () => ({ text: bad ? "garbage" : goodJson([11, 12]), tokensIn: 1, tokensOut: 1 }) });
+    await runRefresh(d);
+    let row = (await db.select().from(schema.digests).where(eq(schema.digests.storyId, 1)))[0];
+    expect(row.status).toBe("failed");
+    expect(row.failCount).toBe(1);
+    bad = false;
+    await runRefresh(d);
+    row = (await db.select().from(schema.digests).where(eq(schema.digests.storyId, 1)))[0];
+    expect(row.status).toBe("ready");
+  });
+
+  it("respects the daily cap", async () => {
+    await db.insert(schema.refreshRuns).values({ aiCalls: 400, aiCallsByFeed: { top: 220, best: 60, new: 100 }, startedAt: NOW });
+    const r = await runRefresh(deps());
+    expect(r.aiCalls).toBe(0);
+  });
+
+  it("returns 401 without the secret", async () => {
+    process.env.REFRESH_SECRET = "s";
+    expect((await GET(new Request("http://x/api/refresh"))).status).toBe(401);
+    expect((await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
+  });
+});

@@ -98,3 +98,19 @@ export async function digestedCount(feed: Feed) {
   const rows = await feedList(feed);
   return { total: rows.length, digested: rows.filter((r) => r.digest?.status === "ready").length };
 }
+
+export async function activityFor(ids: number[]) {
+  const out = new Map<number, { bins: number[]; maxDepth: number; total: number }>();
+  if (!ids.length) return out;
+  const rows = await db().select({ s: comments.storyId, t: comments.createdAt, d: comments.depth })
+    .from(comments).where(inArray(comments.storyId, ids));
+  const by = new Map<number, { t: number; d: number }[]>();
+  for (const r of rows) (by.get(r.s) ?? by.set(r.s, []).get(r.s)!).push({ t: r.t.getTime(), d: r.d });
+  for (const [id, cs] of by) {
+    const min = Math.min(...cs.map((c) => c.t)), max = Math.max(...cs.map((c) => c.t));
+    const bins = new Array(12).fill(0);
+    for (const c of cs) bins[max === min ? 0 : Math.min(11, Math.floor(((c.t - min) / (max - min)) * 12))]++;
+    out.set(id, { bins, maxDepth: Math.max(...cs.map((c) => c.d)) + 1, total: cs.length });
+  }
+  return out;
+}
