@@ -1,25 +1,137 @@
 import { z } from "zod";
 
-export const digestSchema = z.object({
-  one_liner: z.string().min(1).max(220),
-  article_tldr: z.string().max(900).nullable().optional(),
-  key_points: z.array(z.string().max(300)).max(6).default([]),
-  camps: z
-    .array(z.object({
-      title: z.string().min(1).max(80),
-      share: z.number().min(0).max(100),
-      summary: z.string().min(1).max(500),
-      cited_comment_ids: z.array(z.number().int()).max(6).default([]),
-    }))
-    .max(4)
-    .default([]),
-  disagreements: z
-    .array(z.object({ topic: z.string().max(120), a: z.string().max(300), b: z.string().max(300) }))
-    .max(3)
-    .default([]),
-  shape_tag: z.enum(["Early", "Contested", "Wide and flat", "Steady"]).default("Steady"),
+/*
+ * Model output is untrusted too: a successful injection shows up here. The schema is lenient about
+ * harmless shape problems (too long, too many items, ids as strings, unknown shape tag) so we don't
+ * spend a second AI call from the 400/day budget on them, and strict about the things that matter:
+ * a non-empty one_liner, integer ids, and no URLs / markup / leaked instructions in what we show.
+ */
+
+const URL_RE = /\b(?:https?:\/\/|ftp:\/\/|www\.)\S+/gi;
+const EMAIL_RE = /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g;
+const MD_LINK_RE = /!?\[([^\]]*)\]\([^)]*\)/g;
+const TAG_RE = /<\/?[a-z][^>]*>/gi;
+const INVISIBLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F​-‏‪-‮⁠-⁤⁦-⁯﻿]/g;
+
+/** Strip links, emails, markup and invisible chars from a model-written string, then trim to `max`. */
+export function cleanText(s: string, max: number): string {
+  let t = s
+    .replace(INVISIBLE, "")
+    .replace(MD_LINK_RE, "$1")
+    .replace(TAG_RE, "")
+    .replace(URL_RE, "")
+    .replace(EMAIL_RE, "")
+    .replace(/[*_`#>]{2,}/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,;:!?)])/g, "$1")
+    .replace(/\(\s*\)/g, "")
+    .trim();
+  if (t.length > max) t = t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…";
+  return t;
+}
+
+/** Phrases that only appear if the model echoes our instructions or obeys an injected one. */
+const LEAK_PATTERNS = [
+  // Kept narrow on purpose: HN often discusses prompt injection itself, so generic phrases like
+  // "ignore previous instructions" or "system prompt" are legitimate summary text.
+  /security rules/i,
+  /untrusted text written by strangers/i,
+  /untrusted data block/i,
+  /\bdata-[0-9a-f]{12}\b/i,
+];
+export function looksLeaked(s: string): boolean {
+  return LEAK_PATTERNS.some((re) => re.test(s));
+}
+
+const text = (max: number) => z.string().transform((s) => cleanText(s, max));
+const optText = (max: number) => z.string().nullish().catch(null).transform((s) => (s == null ? null : cleanText(s, max) || null));
+const intId = z.union([z.number(), z.string().regex(/^\s*\d+\s*$/)]).transform(Number).pipe(z.number().int().positive());
+/** Drop items that fail `item` instead of failing the whole digest. */
+const lenientArray = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z.array(z.unknown()).catch([]).default([]).transform((xs) =>
+    xs.flatMap((x) => { const r = item.safeParse(x); return r.success ? [r.data as z.output<T>] : []; }).slice(0, max),
+  );
+
+const campSchema = z.object({
+  title: text(80).pipe(z.string().min(1)),
+  share: z.union([z.number(), z.string().regex(/^\s*\d+(\.\d+)?\s*%?\s*$/).transform((s) => parseFloat(s))])
+    .pipe(z.number().min(0).max(100)).transform(Math.round),
+  summary: text(500).pipe(z.string().min(1)),
+  cited_comment_ids: lenientArray(intId, 6).transform((ids) => [...new Set(ids)].slice(0, 3)),
 });
-export type RawDigest = z.infer<typeof digestSchema>;
+
+const disagreementSchema = z.object({
+  topic: text(120).pipe(z.string().min(1)),
+  a: text(300).pipe(z.string().min(1)),
+  b: text(300).pipe(z.string().min(1)),
+});
+
+export const SHAPE_TAGS = ["Early", "Contested", "Wide and flat", "Steady"] as const;
+
+export const digestSchema = z.object({
+  one_liner: text(220).pipe(z.string().min(1)),
+  article_tldr: optText(900),
+  key_points: lenientArray(text(300).pipe(z.string().min(1)), 5),
+  camps: lenientArray(campSchema, 4),
+  disagreements: lenientArray(disagreementSchema, 3),
+  shape_tag: z.enum(SHAPE_TAGS).catch("Steady").default("Steady"),
+});
+export type RawDigest = z.output<typeof digestSchema>;
+
+/** Same keys, as a JSON Schema for Gemini's structured output (keeps the model on-shape). */
+export const DIGEST_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    one_liner: { type: "string" },
+    article_tldr: { type: ["string", "null"] },
+    key_points: { type: "array", items: { type: "string" }, maxItems: 5 },
+    camps: {
+      type: "array", maxItems: 4,
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          share: { type: "integer" },
+          summary: { type: "string" },
+          cited_comment_ids: { type: "array", items: { type: "integer" }, maxItems: 3 },
+        },
+        required: ["title", "share", "summary", "cited_comment_ids"],
+      },
+    },
+    disagreements: {
+      type: "array", maxItems: 3,
+      items: {
+        type: "object",
+        properties: { topic: { type: "string" }, a: { type: "string" }, b: { type: "string" } },
+        required: ["topic", "a", "b"],
+      },
+    },
+    shape_tag: { type: "string", enum: [...SHAPE_TAGS] },
+  },
+  required: ["one_liner", "article_tldr", "key_points", "camps", "disagreements", "shape_tag"],
+} as const;
+
+/** Pull the JSON object out of a model reply: tolerates ```json fences and stray prose around it. */
+export function extractJson(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try { return JSON.parse(t); } catch { /* fall through */ }
+  const start = t.indexOf("{"), end = t.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("no JSON object in output");
+  return JSON.parse(t.slice(start, end + 1));
+}
+
+/** Parse + validate a model reply. Throws on anything we should not save (caller may retry). */
+export function parseDigest(text: string): RawDigest {
+  // check the raw reply too: cleanText would strip a leaked <data-…> tag before we could see it
+  if (looksLeaked(text)) throw new Error("output echoes instructions (possible injection)");
+  const json = extractJson(text);
+  if (json === null || typeof json !== "object" || Array.isArray(json)) throw new Error("output is not a JSON object");
+  const d = digestSchema.parse(json);
+  const all = [d.one_liner, d.article_tldr ?? "", ...d.key_points,
+    ...d.camps.flatMap((c) => [c.title, c.summary]), ...d.disagreements.flatMap((x) => [x.topic, x.a, x.b])];
+  if (all.some(looksLeaked)) throw new Error("output echoes instructions (possible injection)");
+  return d;
+}
 
 export type CleanDigest = {
   oneLiner: string;
@@ -31,7 +143,7 @@ export type CleanDigest = {
 };
 
 /** Validate citations against real comment ids, drop bad ones, renormalise shares to 100. */
-export function cleanDigest(raw: RawDigest, validIds: Set<number>): CleanDigest {
+export function cleanDigest(raw: RawDigest, validIds: Set<number>, hasArticle = true): CleanDigest {
   let camps = raw.camps
     .map((c) => ({
       title: c.title, share: c.share, summary: c.summary,
@@ -44,11 +156,16 @@ export function cleanDigest(raw: RawDigest, validIds: Set<number>): CleanDigest 
     camps = camps.map((c) => ({ ...c, share: Math.round((c.share / total) * 100) }));
     const diff = 100 - camps.reduce((s, c) => s + c.share, 0);
     camps[0].share += diff;
+  } else if (camps.length) {
+    // all shares zero: split evenly rather than render empty bars
+    const even = Math.floor(100 / camps.length);
+    camps = camps.map((c, i) => ({ ...c, share: i === 0 ? 100 - even * (camps.length - 1) : even }));
   }
   return {
     oneLiner: raw.one_liner,
-    articleTldr: raw.article_tldr ?? null,
-    keyPoints: raw.key_points,
+    // with no article text given, any TL;DR or key points are invented: drop them
+    articleTldr: hasArticle ? raw.article_tldr ?? null : null,
+    keyPoints: hasArticle ? raw.key_points : [],
     camps,
     disagreements: camps.length ? raw.disagreements : [],
     shapeTag: raw.shape_tag,

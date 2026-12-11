@@ -95,10 +95,17 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
         digestsMade++;
         continue;
       }
-      record(usage, feed);
       const out = await makeDigest(
         { title: item.title!, domain: domainOf(item.url), articleText, comments: picked, commentCount },
         deps.generate,
+        {
+          // count every call, retries included; a retry only runs if the budget still allows it
+          beforeCall: (attempt) => {
+            if (attempt > 0 && !canSpend(feed, usage)) return false;
+            record(usage, feed);
+            return true;
+          },
+        },
       );
       await q.saveDigest({
         storyId: item.id, status: article.ok ? "ready" : "article_unreadable",
