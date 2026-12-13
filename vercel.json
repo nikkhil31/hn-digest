@@ -1,3 +1,7 @@
 {
-  "crons": [{ "path": "/api/refresh", "schedule": "17 6 * * *" }]
+  "crons": [
+    { "path": "/api/refresh", "schedule": "17 6 * * *" },
+    { "path": "/api/newsletter?kind=daily", "schedule": "0 12 * * *" },
+    { "path": "/api/newsletter?kind=weekly", "schedule": "0 12 * * 0" }
+  ]
 }

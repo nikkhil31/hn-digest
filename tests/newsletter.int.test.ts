@@ -1,0 +1,192 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
+import { setDbForTests } from "@/lib/db/client";
+import * as schema from "@/lib/db/schema";
+
+vi.mock("@/lib/newsletter/resend", () => ({
+  addContact: vi.fn(async () => "contact-1"),
+  addToSegment: vi.fn(async () => ({})),
+  removeFromSegment: vi.fn(async () => ({})),
+  setUnsubscribed: vi.fn(async () => ({})),
+  deleteContact: vi.fn(async () => ({})),
+  sendMail: vi.fn(async () => ({ id: "mail-1" })),
+  sendBroadcast: vi.fn(async () => ({ id: "bc-1" })),
+}));
+
+import * as resend from "@/lib/newsletter/resend";
+import { underRateLimit } from "@/lib/newsletter/guards";
+import { claimIssue, sendIssue } from "@/lib/newsletter/issue";
+import { applyWebhook, resubscribe, subscribe, switchFrequency, unsubscribe, findSubscriber } from "@/lib/newsletter/subscribers";
+import { topStories, weeklyIssue } from "@/lib/newsletter/stories";
+
+let db: ReturnType<typeof drizzle<typeof schema>>;
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  process.env.NEWSLETTER_SECRET = "n".repeat(40);
+  process.env.RESEND_SEGMENT_DAILY = "seg-daily";
+  process.env.RESEND_SEGMENT_WEEKLY = "seg-weekly";
+  process.env.RESEND_API_KEY = "re_test";
+  const pg = new PGlite();
+  db = drizzle(pg, { schema });
+  for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql")).sort()) {
+    for (const stmt of readFileSync(`drizzle/${f}`, "utf8").split("--> statement-breakpoint")) await pg.exec(stmt);
+  }
+  setDbForTests(db);
+});
+
+const NOW = new Date("2026-12-20T12:00:00Z"); // a Sunday
+async function story(id: number, hoursAgo: number, points: number, digested = true) {
+  await db.insert(schema.stories).values({ hnId: id, title: `S${id}`, createdAt: new Date(NOW.getTime() - hoursAgo * 3600_000), points });
+  if (digested) await db.insert(schema.digests).values({ storyId: id, status: "ready", oneLiner: `one ${id}` });
+}
+
+describe("signup", () => {
+  it("adds a reader to the right segment, stores them and sends a welcome mail", async () => {
+    const r = await subscribe("a@b.com", "weekly", "footer");
+    expect(r.welcomed).toBe(true);
+    expect(resend.addContact).toHaveBeenCalledWith("a@b.com", "seg-weekly");
+    expect(await findSubscriber("a@b.com")).toMatchObject({ frequency: "weekly", status: "active", resendContactId: "contact-1", source: "footer" });
+    expect(resend.sendMail).toHaveBeenCalledOnce();
+  });
+  it("signing up twice with the same choice does nothing more", async () => {
+    await subscribe("a@b.com", "daily", null);
+    vi.clearAllMocks();
+    expect((await subscribe("a@b.com", "daily", null)).welcomed).toBe(false);
+    expect(resend.addContact).not.toHaveBeenCalled();
+    expect(resend.sendMail).not.toHaveBeenCalled();
+  });
+  it("signing up with the other frequency moves segments", async () => {
+    await subscribe("a@b.com", "daily", null);
+    await subscribe("a@b.com", "weekly", null);
+    expect(resend.removeFromSegment).toHaveBeenCalledWith("contact-1", "seg-daily");
+    expect(resend.addToSegment).toHaveBeenCalledWith("contact-1", "seg-weekly");
+    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
+  });
+  it("a failed welcome mail does not undo the signup", async () => {
+    vi.mocked(resend.sendMail).mockRejectedValueOnce(new Error("boom"));
+    expect((await subscribe("a@b.com", "daily", null)).welcomed).toBe(false);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("active");
+  });
+  it("coming back on the other frequency after unsubscribing leaves the old segment", async () => {
+    await subscribe("a@b.com", "daily", null);
+    await unsubscribe("a@b.com");
+    vi.clearAllMocks();
+    await subscribe("a@b.com", "weekly", null);
+    expect(resend.addContact).toHaveBeenCalledWith("a@b.com", "seg-weekly");
+    expect(resend.removeFromSegment).toHaveBeenCalledWith("contact-1", "seg-daily");
+    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
+  });
+  it("bounced addresses are not re-added", async () => {
+    await subscribe("a@b.com", "daily", null);
+    await applyWebhook({ type: "email.bounced", data: { to: ["A@b.com"] } });
+    vi.clearAllMocks();
+    await subscribe("a@b.com", "daily", null);
+    expect(resend.addContact).not.toHaveBeenCalled();
+    expect((await findSubscriber("a@b.com"))!.status).toBe("bounced");
+  });
+});
+
+describe("manage", () => {
+  it("switch, unsubscribe and undo", async () => {
+    await subscribe("a@b.com", "daily", null);
+    expect(await switchFrequency("a@b.com", "weekly")).toBe(true);
+    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
+    expect(await unsubscribe("a@b.com")).toBe(true);
+    expect(resend.setUnsubscribed).toHaveBeenLastCalledWith("contact-1", true);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("unsubscribed");
+    expect(await switchFrequency("a@b.com", "daily")).toBe(false);
+    expect(await resubscribe("a@b.com")).toBe(true);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("active");
+    expect(await unsubscribe("nobody@b.com")).toBe(false);
+  });
+  it("webhook: complaints and Resend-side unsubscribes are mirrored", async () => {
+    await subscribe("a@b.com", "daily", null);
+    await subscribe("c@d.com", "daily", null);
+    expect(await applyWebhook({ type: "contact.updated", data: { email: "c@d.com", unsubscribed: true } })).toBe(true);
+    expect((await findSubscriber("c@d.com"))!.status).toBe("unsubscribed");
+    expect(await applyWebhook({ type: "email.complained", data: { to: ["a@b.com"] } })).toBe(true);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("bounced");
+    expect(await applyWebhook({ type: "email.delivered", data: { to: ["a@b.com"] } })).toBe(false);
+  });
+});
+
+describe("rate limit", () => {
+  it("allows 5 an hour per IP, and other IPs are separate", async () => {
+    for (let i = 0; i < 5; i++) expect(await underRateLimit("1.1.1.1", NOW)).toBe(true);
+    expect(await underRateLimit("1.1.1.1", NOW)).toBe(false);
+    expect(await underRateLimit("2.2.2.2", NOW)).toBe(true);
+    expect(await underRateLimit("1.1.1.1", new Date(NOW.getTime() + 61 * 60_000))).toBe(true);
+  });
+});
+
+describe("issues", () => {
+  it("claims each (kind, date) once", async () => {
+    expect(await claimIssue("daily", "2026-12-20")).not.toBeNull();
+    expect(await claimIssue("daily", "2026-12-20")).toBeNull();
+    expect(await claimIssue("weekly", "2026-12-20")).not.toBeNull();
+  });
+  it("picks the top 10 digested stories in the window by points", async () => {
+    for (let i = 1; i <= 12; i++) await story(i, 2, i);
+    await story(50, 2, 999, false);  // no digest
+    await story(51, 30, 999);        // older than a day
+    const top = await topStories(new Date(NOW.getTime() - 86_400_000));
+    expect(top.map((s) => s.id)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    expect((await topStories(new Date(NOW.getTime() - 7 * 86_400_000))).map((s) => s.id)[0]).toBe(51);
+  });
+  it("sends a daily issue once; a second trigger does nothing", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    const a = await sendIssue("daily", NOW);
+    expect(a).toEqual({ status: "sent", stories: 6 });
+    expect(resend.sendBroadcast).toHaveBeenCalledOnce();
+    const call = vi.mocked(resend.sendBroadcast).mock.calls[0][0];
+    expect(call.segmentId).toBe("seg-daily");
+    expect(call.subject).toBe("HN Digest, 20 Dec: S6");
+    expect((await sendIssue("daily", NOW)).status).toBe("duplicate");
+    expect(resend.sendBroadcast).toHaveBeenCalledOnce();
+  });
+  it("skips a quiet daily issue (fewer than 5 digests)", async () => {
+    for (let i = 1; i <= 4; i++) await story(i, 2, i);
+    expect((await sendIssue("daily", NOW)).status).toBe("skipped");
+    expect(resend.sendBroadcast).not.toHaveBeenCalled();
+    const [row] = await db.select().from(schema.newsletterIssues);
+    expect(row.status).toBe("skipped");
+  });
+  it("a failed send frees the claim so a retry can go out", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(new Error("resend down"));
+    expect((await sendIssue("daily", NOW)).status).toBe("failed");
+    expect((await sendIssue("daily", NOW)).status).toBe("sent");
+  });
+  it("before Resend is set up, a trigger does nothing and claims nothing", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    delete process.env.RESEND_API_KEY;
+    expect(await sendIssue("daily", NOW)).toEqual({ status: "skipped", reason: "newsletter not set up" });
+    expect(await db.select().from(schema.newsletterIssues)).toHaveLength(0);
+  });
+  it("keeps the claim when the broadcast went out but recording it failed", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    const update = db.update.bind(db);
+    let first = true;
+    const spy = vi.spyOn(db, "update").mockImplementation(((t: never) => {
+      if (first) { first = false; throw new Error("db blip"); }
+      return update(t);
+    }) as never);
+    expect((await sendIssue("daily", NOW)).status).toBe("sent");
+    spy.mockRestore();
+    expect((await db.select().from(schema.newsletterIssues))[0].note).toMatch(/recording the broadcast failed/);
+    expect((await sendIssue("daily", NOW)).status).toBe("duplicate");
+    expect(resend.sendBroadcast).toHaveBeenCalledOnce();
+  });
+  it("weekly issues are stored for the archive page", async () => {
+    await story(1, 100, 10); await story(2, 5, 20);
+    expect((await sendIssue("weekly", NOW)).status).toBe("sent");
+    const issue = await weeklyIssue("2026-12-20");
+    expect(issue?.storyIds).toEqual([2, 1]);
+    expect(await weeklyIssue("2026-12-13")).toBeNull();
+    expect((await db.select().from(schema.newsletterIssues).where(eq(schema.newsletterIssues.kind, "weekly")))[0].resendBroadcastId).toBe("bc-1");
+  });
+});

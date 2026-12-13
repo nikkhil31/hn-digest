@@ -6,6 +6,7 @@ import { CommentTree } from "@/components/CommentTree";
 import { ThreadShape } from "@/components/ThreadShape";
 import { Provenance } from "@/components/Provenance";
 import { KeyPoints } from "@/components/KeyPoints";
+import { SubscribeForm } from "@/components/SubscribeForm";
 import { MoreStories } from "@/components/MoreStories";
 import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
@@ -119,6 +120,12 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                   <p className="ai-text" style={{ margin: "14px 0 0" }}>{digest!.articleTldr}</p>
                 ) : null}
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
+              </section>
+            )}
+            {hasDigest && (
+              <section className="panel" aria-label="Email newsletter" style={{ marginTop: 24 }}>
+                <p style={{ margin: "0 0 10px", fontWeight: 600 }}>Get stories like this by email</p>
+                <SubscribeForm source={`story-${story.hnId}`} compact />
               </section>
             )}
             {links && <MoreStories prev={links.prev} next={links.next} sameDay={links.sameDay} day={links.day} />}

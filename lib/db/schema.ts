@@ -100,3 +100,38 @@ export const aiState = pgTable("ai_state", {
   /** Set after a per-day 429: no AI calls until this time (next midnight Pacific). */
   exhaustedUntil: timestamp("exhausted_until", { withTimezone: true }),
 });
+
+export const FREQUENCIES = ["daily", "weekly"] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
+
+/** Newsletter readers. Resend holds who actually receives mail; the webhook keeps `status` in step. */
+export const subscribers = pgTable("subscribers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  frequency: text("frequency", { enum: FREQUENCIES }).notNull(),
+  status: text("status", { enum: ["active", "unsubscribed", "bounced"] }).notNull().default("active"),
+  resendContactId: text("resend_contact_id"),
+  source: text("source"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One row per issue sent. The unique (kind, issue_date) is claimed before sending, so a second trigger does nothing. */
+export const newsletterIssues = pgTable("newsletter_issues", {
+  id: serial("id").primaryKey(),
+  kind: text("kind", { enum: FREQUENCIES }).notNull(),
+  issueDate: text("issue_date").notNull(), // YYYY-MM-DD, UTC
+  storyIds: jsonb("story_ids").$type<number[]>().notNull().default([]),
+  resendBroadcastId: text("resend_broadcast_id"),
+  status: text("status", { enum: ["claimed", "sent", "skipped", "failed"] }).notNull().default("claimed"),
+  note: text("note"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("newsletter_issues_kind_date").on(t.kind, t.issueDate)]);
+
+/** Signup attempts per hashed IP, for the per-IP rate limit. Rows older than a day are pruned on insert. */
+export const signupAttempts = pgTable("signup_attempts", {
+  id: serial("id").primaryKey(),
+  ipHash: text("ip_hash").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("signup_attempts_ip_at").on(t.ipHash, t.at)]);

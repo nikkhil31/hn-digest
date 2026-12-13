@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Inter, Inter_Tight, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
+import { SubscribeForm } from "@/components/SubscribeForm";
 import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
 
 // Self-hosted at build time by next/font, so visitors' browsers never call Google Fonts.
@@ -37,6 +38,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <div className="wrap">
           <footer className="site">
+            <div style={{ flexBasis: "100%", maxWidth: 560 }}>
+              <p style={{ margin: "0 0 8px", color: "var(--ink)", fontWeight: 600 }}>Get HN Digest by email</p>
+              <SubscribeForm source="footer" compact />
+            </div>
             <p style={{ margin: 0, marginRight: "auto", maxWidth: 720 }}>
               Digests are machine-written from the article and the comments, and can be wrong. Check the source. An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
             </p>
