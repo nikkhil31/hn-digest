@@ -29,6 +29,8 @@ export default function About() {
         <p>Camps are groups of comments that hold a similar position. The percentage is the model&rsquo;s estimate of each group&rsquo;s share of the discussion. Every camp links to comments it cites, and we drop citations that do not exist.</p>
         <h2 className="disp">Limits</h2>
         <p>AI can be wrong, miss nuance, or misread sarcasm. Paywalled, PDF and unreadable articles are marked, and the digest then covers the discussion only. Always check the source. Lists refresh every 30 minutes.</p>
+        <h2 className="disp" id="privacy">Email newsletter and privacy</h2>
+        <p>If you subscribe to the email digest, we store your email address, whether you chose daily or weekly, the page you signed up on, and the time. Mail is sent through Resend. We use no tracking pixels and no link tracking, so we cannot tell whether you opened an issue. Signup is protected by Cloudflare Turnstile, and we keep a salted hash of your IP address for up to a day to limit abuse. Every issue has a one-click unsubscribe. To have your address removed from our database and Resend, email the sender address of any issue.</p>
         <p className="muted">HN Digest (hndigest.app) is an unofficial, independent project. It is not affiliated with, endorsed by, or sponsored by Y Combinator or Hacker News. Story titles and comments belong to their authors, and every story links back to its Hacker News page. No accounts, no cookies, no analytics. The code is open source on <a className="u" href={REPO_URL}>GitHub</a>.</p>
       </main>
     </>

@@ -48,7 +48,9 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 
 **Pages (first version):** front page (top 30), story page, about (how digests are made). Newsletter subscribe, confirm and unsubscribe come after the digest works. The New, Ask, Show, Best and Last 24h tabs on the canvas are design-only and not in the first version.
 
-**Later:** search, tags, saving, the newsletter sender (top 10 stories with digests per email, default).
+**Newsletter:** built (issue #31): Resend Broadcasts, daily and weekly segments, added without confirmation and guarded by Turnstile, honeypot, rate limit, MX check and bounce webhook.
+
+**Later:** search, tags, saving.
 
 ## Decisions
 1. Story page shows the full HN comment tree.
