@@ -1,4 +1,5 @@
 .DS_Store
+email-preview/
 .env
 .env.*
 !.env.example

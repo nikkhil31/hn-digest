@@ -4,7 +4,8 @@ import { hasMx, normalizeEmail, parseFrequency } from "@/lib/newsletter/validate
 import { honeypotTripped, turnstileOk } from "@/lib/newsletter/guards";
 import { makeToken, readToken } from "@/lib/newsletter/token";
 import { verifyWebhook } from "@/lib/newsletter/webhook";
-import { renderIssue, shortDate, subjectFor, weekRange } from "@/lib/newsletter/render";
+import { renderConfirm, renderIssue, renderWelcome, shortDate, subjectFor, weekRange } from "@/lib/newsletter/render";
+import { sampleStories } from "@/emails/fixtures";
 import type { IssueStory } from "@/lib/newsletter/stories";
 
 const SECRET = "x".repeat(40);
@@ -102,8 +103,8 @@ describe("issue rendering", () => {
     expect(subjectFor("weekly", "2026-12-20", "Hello")).toBe("HN Digest weekly, 14–20 Dec: Hello");
     expect(subjectFor("daily", "2026-12-14", "x".repeat(200)).length).toBeLessThan(100);
   });
-  it("escapes HTML, has a text part, unsubscribe and no tracking pixel", () => {
-    const { html, text } = renderIssue("daily", "2026-12-14", [story(1), story(2)], { site: "https://hndigest.app", switchUrl: "https://hndigest.app/subscribe?switch=weekly" });
+  it("escapes HTML, has a text part, unsubscribe and no tracking pixel", async () => {
+    const { html, text } = await renderIssue("daily", "2026-12-14", [story(1), story(2)], { site: "https://hndigest.app", switchUrl: "https://hndigest.app/subscribe?switch=weekly" });
     expect(html).toContain("Story &lt;1&gt;");
     expect(html).not.toContain("Story <1>");
     expect(html).toContain("One &amp; liner 1");
@@ -115,5 +116,24 @@ describe("issue rendering", () => {
     expect(text).toContain("1. Story <1>");
     expect(text).toContain("Unsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}");
     expect(text).toContain("Switch to weekly");
+  });
+  it("has a preheader, bold key-point leads, a web link and stays well under Gmail's clip size", async () => {
+    const links = { site: "https://hndigest.app", switchUrl: "https://hndigest.app/subscribe?switch=daily" };
+    const { html } = await renderIssue("weekly", "2026-12-20", sampleStories, links);
+    expect(html).toContain("Also: Why our build got four times faster");
+    expect(html).toMatch(/<strong>Setup is small\.<\/strong>/);
+    expect(html).toContain("Migration took an afternoon."); // older digests stored plain strings
+    expect(html.match(/<title>/g)).toHaveLength(1);
+    expect(html).toContain("https://hndigest.app/weekly/2026-12-20");
+    expect(html).toContain("Also this week");
+    expect(Buffer.byteLength(html)).toBeLessThan(80 * 1024);
+  });
+  it("welcome shows sample stories and both links; confirm carries its link", async () => {
+    const links = { site: "https://hndigest.app", switchUrl: "https://hndigest.app/sw", unsubUrl: "https://hndigest.app/un" };
+    const w = await renderWelcome("daily", "tomorrow", links, sampleStories.slice(0, 2));
+    for (const part of [w.html, w.text]) for (const s of ["tomorrow", links.switchUrl, links.unsubUrl, "/s/1000"]) expect(part).toContain(s);
+    const c = await renderConfirm("resub", "weekly", "https://hndigest.app/subscribe/confirm?t=abc");
+    expect(c.html).toContain("https://hndigest.app/subscribe/confirm?t=abc");
+    expect(c.text).toContain("7 days");
   });
 });

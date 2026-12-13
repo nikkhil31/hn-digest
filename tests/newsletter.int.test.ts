@@ -20,6 +20,7 @@ import * as resend from "@/lib/newsletter/resend";
 import { claimMail, underRateLimit } from "@/lib/newsletter/guards";
 import { claimIssue, sendIssue } from "@/lib/newsletter/issue";
 import { applyWebhook, resubscribe, SignupLimitError, subscribe, switchFrequency, unsubscribe, findSubscriber } from "@/lib/newsletter/subscribers";
+import { GET as oneClickGet, POST as oneClickPost } from "@/app/api/newsletter/unsubscribe/route";
 import { topStories, weeklyIssue } from "@/lib/newsletter/stories";
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -51,6 +52,16 @@ describe("signup", () => {
     expect(resend.addContact).toHaveBeenCalledWith("a@b.com", "seg-weekly");
     expect(await findSubscriber("a@b.com")).toMatchObject({ frequency: "weekly", status: "active", resendContactId: "contact-1", source: "footer" });
     expect(resend.sendMail).toHaveBeenCalledOnce();
+    expect(vi.mocked(resend.sendMail).mock.calls[0][0].headers?.["List-Unsubscribe"]).toContain("/api/newsletter/unsubscribe?t=");
+  });
+  it("one-click unsubscribe works by POST only", async () => {
+    await subscribe("a@b.com", "daily", null);
+    const url = vi.mocked(resend.sendMail).mock.calls[0][0].headers!["List-Unsubscribe"].slice(1, -1);
+    expect((await oneClickGet(new Request(url))).status).toBe(303);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("active");
+    expect((await oneClickPost(new Request(url, { method: "POST" }))).status).toBe(200);
+    expect((await findSubscriber("a@b.com"))!.status).toBe("unsubscribed");
+    expect((await oneClickPost(new Request(`${url}x`, { method: "POST" }))).status).toBe(400);
   });
   it("signing up twice with the same choice does nothing more", async () => {
     await subscribe("a@b.com", "daily", null);

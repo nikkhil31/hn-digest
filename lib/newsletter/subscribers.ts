@@ -6,6 +6,7 @@ import { FROM, newsletterSecret, segmentId } from "./config";
 import { claimMail, welcomeCapReached } from "./guards";
 import { renderConfirm, renderWelcome } from "./render";
 import { firstIssueText } from "./schedule";
+import { topStories } from "./stories";
 import * as resend from "./resend";
 import { makeToken } from "./token";
 
@@ -26,14 +27,17 @@ export function linksFor(email: string, freq: Frequency) {
   const secret = newsletterSecret();
   if (!secret) throw new Error("NEWSLETTER_SECRET not set");
   const site = siteUrl(), other: Frequency = freq === "daily" ? "weekly" : "daily";
+  const unsub = makeToken(email, "unsub", secret);
   return {
     site,
+    oneClickUrl: `${site}/api/newsletter/unsubscribe?t=${unsub}`,
     switchUrl: `${site}/subscribe/switch?t=${makeToken(email, "switch", secret, other)}`,
-    unsubUrl: `${site}/unsubscribe?t=${makeToken(email, "unsub", secret)}`,
+    unsubUrl: `${site}/unsubscribe?t=${unsub}`,
   };
 }
 
 export class SignupLimitError extends Error {}
+const SAMPLE_WAIT_MS = 1500;
 const CONFIRM_LINK_MS = 7 * 86_400_000;
 
 /** The form is public, so changing an existing address only mails that address a link; nothing changes until it is used. */
@@ -48,8 +52,8 @@ async function sendConfirm(email: string, freq: Frequency, kind: "switch" | "res
   const url = kind === "switch"
     ? linksFor(email, freq === "daily" ? "weekly" : "daily").switchUrl
     : `${siteUrl()}/subscribe/confirm?t=${makeToken(email, "resub", secret, freq, CONFIRM_LINK_MS)}`;
-  const { subject, ...mail } = renderConfirm(kind, freq, url);
   try {
+    const { subject, ...mail } = await renderConfirm(kind, freq, url);
     await resend.sendMail({ from: FROM, to: email, subject, ...mail });
   } catch (e) {
     // only known addresses get here, so an error answer would give them away
@@ -89,9 +93,15 @@ export async function subscribe(email: string, freq: Frequency, source: string |
   await db().insert(subscribers).values({ email, frequency: freq, status: "active", resendContactId: contactId, source, updatedAt: now })
     .onConflictDoUpdate({ target: subscribers.email, set: { frequency: freq, status: "active", resendContactId: contactId, updatedAt: now } });
   const l = linksFor(email, freq);
-  const mail = renderWelcome(freq, firstIssueText(freq, timeZone), l);
   try {
-    await resend.sendMail({ from: FROM, to: email, subject: "You're subscribed to HN Digest", ...mail });
+    // a taste of the digest is extra: without it the welcome mail still goes out
+    const sample = await Promise.race([
+      topStories(new Date(Date.now() - 86_400_000), 3),
+      new Promise<never[]>((resolve) => setTimeout(resolve, SAMPLE_WAIT_MS, [])),
+    ]).catch(() => []);
+    const mail = await renderWelcome(freq, firstIssueText(freq, timeZone), l, sample);
+    const headers = { "List-Unsubscribe": `<${l.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+    await resend.sendMail({ from: FROM, to: email, subject: "You're subscribed to HN Digest", headers, ...mail });
     return { welcomed: true };
   } catch (e) {
     console.error("[newsletter] welcome mail failed", e);

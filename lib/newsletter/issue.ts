@@ -51,7 +51,7 @@ export async function sendIssue(
     const site = siteUrl();
     // A broadcast has one body for the whole segment, so the footer link cannot carry a per-reader token. It opens the signup page
     // with the other frequency preselected; signing up again with the same address switches it. Signed links are in the welcome mail.
-    const { html, text } = renderIssue(kind, date, items, { site, switchUrl: `${site}/subscribe?switch=${kind === "daily" ? "weekly" : "daily"}` });
+    const { html, text } = await renderIssue(kind, date, items, { site, switchUrl: `${site}/subscribe?switch=${kind === "daily" ? "weekly" : "daily"}` });
     const r = await deps.send({ segmentId: segment, from: FROM, subject: subjectFor(kind, date, items[0].title), html, text, name: `${kind} ${date}` });
     sent = true;
     await close(id, { status: "sent", resendBroadcastId: r.id, storyIds: items.map((s) => s.id), sentAt: new Date() });

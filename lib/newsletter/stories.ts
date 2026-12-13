@@ -1,15 +1,16 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { digests, newsletterIssues, stories, type Frequency, type KeyPoint } from "@/lib/db/schema";
+import { leadText } from "@/lib/keypoints";
 import { ISSUE_STORIES } from "./config";
 
 export type IssueStory = {
   id: number; title: string; domain: string | null; points: number; commentCount: number;
-  oneLiner: string; keyPoints: string[]; split: { title: string; share: number; summary: string } | null;
+  oneLiner: string; keyPoints: KeyPoint[]; split: { title: string; share: number; summary: string } | null;
 };
 
 export function keyPointText(k: KeyPoint): string {
-  return typeof k === "string" ? k : `${k.lead} ${k.text}`.trim();
+  return typeof k === "string" ? k : `${leadText(k.lead)} ${k.text}`.trim();
 }
 
 type Row = { story: typeof stories.$inferSelect; digest: typeof digests.$inferSelect };
@@ -19,7 +20,7 @@ export function toIssueStory({ story, digest }: Row): IssueStory {
   return {
     id: story.hnId, title: story.title, domain: story.domain, points: story.points, commentCount: story.commentCount,
     oneLiner: digest.oneLiner ?? "",
-    keyPoints: (digest.keyPoints ?? []).slice(0, 3).map(keyPointText),
+    keyPoints: (digest.keyPoints ?? []).slice(0, 3),
     split: biggest ? { title: biggest.title, share: biggest.share, summary: biggest.summary } : null,
   };
 }
