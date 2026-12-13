@@ -1,4 +1,5 @@
 import { Heading, Link, Section, Text } from "react-email";
+import { leadText } from "@/lib/keypoints";
 import type { IssueStory } from "@/lib/newsletter/stories";
 import { Action, linkStyle } from "./layout";
 import { light, serif } from "./tokens";
@@ -23,7 +24,7 @@ export function LeadStory(props: Props) {
         {s.keyPoints.length > 0 && (
           <ul className="ink" style={{ margin: "10px 0 0", paddingLeft: 20, color: light.ink, fontSize: 15, lineHeight: 1.55 }}>
             {s.keyPoints.map((k, i) => (
-              <li key={i} style={{ marginTop: 6 }}>{typeof k === "string" ? k : <><strong>{k.lead}</strong>{` ${k.text}`}</>}</li>
+              <li key={i} style={{ marginTop: 6 }}>{typeof k === "string" ? k : <><strong>{leadText(k.lead)}</strong>{` ${k.text}`}</>}</li>
             ))}
           </ul>
         )}

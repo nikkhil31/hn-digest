@@ -8,6 +8,6 @@ export const sampleStories: IssueStory[] = [
 ].map((title, i) => ({
   id: 1000 + i, title, domain: "example.com", points: 640 - i * 47, commentCount: 210 - i * 14,
   oneLiner: "The article argues the simple approach holds up far longer than expected, and the thread mostly agrees with caveats about scale.",
-  keyPoints: [{ lead: "Setup is small:", text: "one binary and no background service to look after." }, { lead: "Limits are real:", text: "concurrent writers are where it starts to hurt." }, "Migration took an afternoon."],
+  keyPoints: [{ lead: "Setup is small", text: "one binary and no background service to look after." }, { lead: "Limits are real", text: "concurrent writers are where it starts to hurt." }, "Migration took an afternoon."],
   split: { title: "Simple wins", share: 58, summary: "Most commenters would start here and move only when forced." },
 }));

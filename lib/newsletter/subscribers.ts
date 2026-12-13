@@ -37,6 +37,7 @@ export function linksFor(email: string, freq: Frequency) {
 }
 
 export class SignupLimitError extends Error {}
+const SAMPLE_WAIT_MS = 1500;
 const CONFIRM_LINK_MS = 7 * 86_400_000;
 
 /** The form is public, so changing an existing address only mails that address a link; nothing changes until it is used. */
@@ -51,8 +52,8 @@ async function sendConfirm(email: string, freq: Frequency, kind: "switch" | "res
   const url = kind === "switch"
     ? linksFor(email, freq === "daily" ? "weekly" : "daily").switchUrl
     : `${siteUrl()}/subscribe/confirm?t=${makeToken(email, "resub", secret, freq, CONFIRM_LINK_MS)}`;
-  const { subject, ...mail } = await renderConfirm(kind, freq, url);
   try {
+    const { subject, ...mail } = await renderConfirm(kind, freq, url);
     await resend.sendMail({ from: FROM, to: email, subject, ...mail });
   } catch (e) {
     // only known addresses get here, so an error answer would give them away
@@ -94,7 +95,10 @@ export async function subscribe(email: string, freq: Frequency, source: string |
   const l = linksFor(email, freq);
   try {
     // a taste of the digest is extra: without it the welcome mail still goes out
-    const sample = await topStories(new Date(Date.now() - 86_400_000), 3).catch(() => []);
+    const sample = await Promise.race([
+      topStories(new Date(Date.now() - 86_400_000), 3),
+      new Promise<never[]>((resolve) => setTimeout(resolve, SAMPLE_WAIT_MS, [])),
+    ]).catch(() => []);
     const mail = await renderWelcome(freq, firstIssueText(freq, timeZone), l, sample);
     const headers = { "List-Unsubscribe": `<${l.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
     await resend.sendMail({ from: FROM, to: email, subject: "You're subscribed to HN Digest", headers, ...mail });

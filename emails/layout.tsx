@@ -6,7 +6,7 @@ import { dark, light, sans } from "./tokens";
 const CSS = `:root{color-scheme:light dark;supported-color-schemes:light dark}
 a{text-underline-offset:3px}
 @media (prefers-color-scheme:dark){
-.bg{background-color:${dark.bg}!important}
+.bg,.bg>table>tbody>tr>td{background-color:${dark.bg}!important}
 .surface{background-color:${dark.surface}!important}
 .soft{background-color:${dark.soft}!important}
 .ink{color:${dark.ink}!important}
@@ -43,7 +43,7 @@ export function Layout({ title, preview, site, aside, children, footer }: { titl
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
       <Body className="bg" style={{ margin: 0, backgroundColor: light.bg, fontFamily: sans, color: light.ink }}>
-        <Preview>{preview}</Preview>
+        <Preview useTitleTag={false}>{preview}</Preview>
         <Container className="surface" style={{ width: "100%", maxWidth: 600, margin: "0 auto", backgroundColor: light.surface }}>
           <Section className="pad line" style={{ padding: "20px 24px", borderBottom: `1px solid ${light.line}` }}>
             <Row>

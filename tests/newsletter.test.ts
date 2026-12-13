@@ -121,7 +121,9 @@ describe("issue rendering", () => {
     const links = { site: "https://hndigest.app", switchUrl: "https://hndigest.app/subscribe?switch=daily" };
     const { html } = await renderIssue("weekly", "2026-12-20", sampleStories, links);
     expect(html).toContain("Also: Why our build got four times faster");
-    expect(html).toMatch(/<strong>Setup is small:<\/strong>/);
+    expect(html).toMatch(/<strong>Setup is small\.<\/strong>/);
+    expect(html).toContain("Migration took an afternoon."); // older digests stored plain strings
+    expect(html.match(/<title>/g)).toHaveLength(1);
     expect(html).toContain("https://hndigest.app/weekly/2026-12-20");
     expect(html).toContain("Also this week");
     expect(Buffer.byteLength(html)).toBeLessThan(80 * 1024);

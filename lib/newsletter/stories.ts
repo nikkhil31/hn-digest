@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { digests, newsletterIssues, stories, type Frequency, type KeyPoint } from "@/lib/db/schema";
+import { leadText } from "@/lib/keypoints";
 import { ISSUE_STORIES } from "./config";
 
 export type IssueStory = {
@@ -9,7 +10,7 @@ export type IssueStory = {
 };
 
 export function keyPointText(k: KeyPoint): string {
-  return typeof k === "string" ? k : `${k.lead} ${k.text}`.trim();
+  return typeof k === "string" ? k : `${leadText(k.lead)} ${k.text}`.trim();
 }
 
 type Row = { story: typeof stories.$inferSelect; digest: typeof digests.$inferSelect };
