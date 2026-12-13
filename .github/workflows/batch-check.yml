@@ -1,0 +1,34 @@
+# TEMPORARY: runs the batching quality check (docs/rate-limit-plan.md 3.8) against the live site, then is deleted.
+# Digests the given stored stories one per call and in batches of 4, and prints both so they can be compared.
+# Saves nothing. Needs the same repo secrets as refresh.yml.
+name: Batch quality check
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "12 comma-separated story ids (3 batches of 4)"
+        required: true
+permissions: {}
+jobs:
+  check:
+    if: github.repository == 'nikkhil31/hn-digest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run single and batch digests
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          set -u
+          case "$IDS" in *[!0-9,]*) echo "::error::ids must be digits and commas"; exit 1 ;; esac
+          IFS=',' read -r -a all <<< "$IDS"
+          call() { # mode ids
+            echo "::group::$1 $2"
+            curl -sS --max-time 120 -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/admin/batch-check?mode=$1&ids=$2"
+            echo; echo "::endgroup::"
+          }
+          join() { local IFS=,; echo "$*"; }
+          for i in 0 3 6 9; do call single "$(join "${all[@]:$i:3}")"; done
+          for i in 0 4 8; do call batch "$(join "${all[@]:$i:4}")"; done
