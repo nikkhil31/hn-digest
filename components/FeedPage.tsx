@@ -7,9 +7,9 @@ import { minutesSince } from "@/lib/format";
 import { StoryRow } from "./StoryRow";
 
 const COPY: Record<Feed, { h: string; p: string }> = {
-  top: { h: "Front page", p: "The Hacker News top 30 in HN order, each with what the article says and where the thread splits." },
-  new: { h: "New", p: "The newest 30 stories. Digests appear once a thread has at least 5 comments." },
-  best: { h: "Best", p: "The best 30 stories right now, in HN order." },
+  top: { h: "Hacker News, summarized", p: "The Hacker News front page in HN order, each story with an AI summary of what the article says and where the thread splits." },
+  new: { h: "New on Hacker News", p: "The newest 30 stories. Digests appear once a thread has at least 5 comments." },
+  best: { h: "Best of Hacker News", p: "The best 30 stories right now, in HN order." },
 };
 
 export async function FeedPage({ feed }: { feed: Feed }) {

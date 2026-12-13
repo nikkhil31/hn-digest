@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { storyPage, lastGoodRun, shapeOf } from "@/lib/db/queries";
+import { storyPage, storyLinks, lastGoodRun, shapeOf } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { ThreadShape } from "@/components/ThreadShape";
 import { Provenance } from "@/components/Provenance";
 import { KeyPoints } from "@/components/KeyPoints";
-import { httpUrl, jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
+import { MoreStories } from "@/components/MoreStories";
+import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
 export const revalidate = 300;
@@ -27,7 +28,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const desc = d.digest?.oneLiner ?? undefined;
   const path = storyPath(d.story.hnId);
   return {
-    title: d.story.title,
+    // absolute: the suffix already says what the page is, and the site-name template would push it past TITLE_MAX
+    title: { absolute: storyTitle(d.story.title) },
     description: desc,
     alternates: { canonical: path },
     // A story with no digest is only a title and a comment tree: keep it out of the index.
@@ -41,7 +43,8 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const d = await load((await params).id);
   if (!d) notFound();
   const { story, digest, comments, cited } = d;
-  const run = await lastGoodRun().catch(() => null);
+  // links to other stories are extra: a failure here must not take the story page down
+  const [run, links] = await Promise.all([lastGoodRun().catch(() => null), storyLinks(story).catch(() => null)]);
   const campOf = new Map<number, number>();
   for (const t of cited) if (!campOf.has(t.commentId)) campOf.set(t.commentId, t.campIndex);
   const citedIds = new Set(cited.map((t) => t.commentId));
@@ -118,6 +121,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
               </section>
             )}
+            {links && <MoreStories prev={links.prev} next={links.next} sameDay={links.sameDay} day={links.day} />}
             <section aria-labelledby="comments-h" style={{ marginTop: 32 }}>
               <h2 id="comments-h" className="disp" style={{ fontSize: 22, margin: "0 0 8px" }}>Comments</h2>
               {comments.length === 0

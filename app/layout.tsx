@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Inter, Inter_Tight, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
-import { SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
+import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
 
 // Self-hosted at build time by next/font, so visitors' browsers never call Google Fonts.
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" });
@@ -41,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               Digests are machine-written from the article and the comments, and can be wrong. Check the source. An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
             </p>
             <Link className="u" href="/about" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>How digests are made</Link>
+            <a className="u" href={REPO_URL} rel="noopener" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>Source on GitHub</a>
           </footer>
         </div>
       </body>

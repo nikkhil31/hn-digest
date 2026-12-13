@@ -1,5 +1,30 @@
 export const SITE_NAME = "HN Digest";
 export const SITE_DESCRIPTION = "Hacker News stories with an AI digest of the article and where the comments split.";
+/** The homepage title says what the site is, in the words people search for. */
+export const HOME_TITLE = "HN Digest: Hacker News stories summarized by AI";
+export const REPO_URL = "https://github.com/nikkhil31/hn-digest";
+
+/** Search results cut titles at about this many characters. */
+export const TITLE_MAX = 65;
+const STORY_SUFFIX = ": summary and HN discussion";
+
+/**
+ * Story page <title>. The bare story title is the same as the article's and HN's, so it competes with both;
+ * "summary and HN discussion" matches how people search for a thread. The story title is trimmed so the whole fits TITLE_MAX.
+ */
+export function storyTitle(title: string): string {
+  const room = TITLE_MAX - STORY_SUFFIX.length;
+  const t = title.trim().replace(/\s+/g, " ");
+  return `${t.length <= room ? t : clip(t, room)}${STORY_SUFFIX}`;
+}
+
+/** Cut to at most n characters including the ellipsis, at a word boundary when one is close. */
+function clip(s: string, n: number): string {
+  const cut = s.slice(0, n - 1);
+  const space = cut.lastIndexOf(" ");
+  const base = space >= n * 0.6 ? cut.slice(0, space) : cut;
+  return `${base.replace(/[\s,.;:!?\-\u2013\u2014(]+$/, "")}\u2026`;
+}
 
 /** Public base URL, no trailing slash. Production uses https://hndigest.app; NEXT_PUBLIC_SITE_URL overrides it (e.g. self-hosting). */
 export function siteUrl(): string {

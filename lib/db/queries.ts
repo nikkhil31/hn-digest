@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { db } from "./client";
 import { aiState, comments, commentCamps, digests, feedRanks, refreshRuns, stories } from "./schema";
 import type { Feed } from "../hn/firebase";
@@ -118,6 +118,42 @@ export async function storyPage(id: number) {
   const cs = await db().select().from(comments).where(eq(comments.storyId, id)).orderBy(asc(comments.hnId));
   const tags = await db().select().from(commentCamps).where(eq(commentCamps.storyId, id));
   return { story, digest: digest ?? null, comments: cs, cited: tags };
+}
+
+export type StoryLink = { id: number; title: string; oneLiner: string | null; rank?: number };
+
+/** Start of the UTC day that holds d. */
+export function utcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/**
+ * Other stories to link from a story page, so crawlers and readers can reach a story after it leaves the front page:
+ * its neighbours on the front page (when it is on it) and digested stories posted the same UTC day, most points first.
+ */
+export async function storyLinks(story: { hnId: number; createdAt: Date }, limit = 8) {
+  const [mine] = await db().select({ rank: feedRanks.rank }).from(feedRanks)
+    .where(and(eq(feedRanks.feed, "top"), eq(feedRanks.storyId, story.hnId))).limit(1);
+  let prev: StoryLink | null = null, next: StoryLink | null = null;
+  if (mine) {
+    const around = await db().select({ id: stories.hnId, title: stories.title, oneLiner: digests.oneLiner, rank: feedRanks.rank })
+      .from(feedRanks).innerJoin(stories, eq(feedRanks.storyId, stories.hnId)).leftJoin(digests, eq(digests.storyId, stories.hnId))
+      .where(and(eq(feedRanks.feed, "top"), inArray(feedRanks.rank, [mine.rank - 1, mine.rank + 1])));
+    prev = around.find((r) => r.rank === mine.rank - 1) ?? null;
+    next = around.find((r) => r.rank === mine.rank + 1) ?? null;
+  }
+  const day = utcDay(story.createdAt);
+  const skip = [story.hnId, ...(prev ? [prev.id] : []), ...(next ? [next.id] : [])];
+  const sameDay: StoryLink[] = await db().select({ id: stories.hnId, title: stories.title, oneLiner: digests.oneLiner })
+    .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
+    .where(and(
+      sql`${digests.oneLiner} is not null`,
+      notInArray(stories.hnId, skip),
+      gte(stories.createdAt, day),
+      lt(stories.createdAt, new Date(day.getTime() + 86_400_000)),
+    ))
+    .orderBy(desc(stories.points), desc(stories.hnId)).limit(limit);
+  return { rank: mine?.rank ?? null, prev, next, sameDay, day };
 }
 
 export async function digestedCount(feed: Feed) {
