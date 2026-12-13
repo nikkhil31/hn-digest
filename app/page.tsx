@@ -1,6 +1,15 @@
 import type { Metadata } from "next";
 import { FeedPage } from "@/components/FeedPage";
-export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { type: "website", siteName: "HN Digest", url: "/" } };
+import { HOME_TITLE, SITE_NAME } from "@/lib/site";
+
+const DESCRIPTION = "The Hacker News front page, summarized by AI: what each article says and where the comments split.";
+export const metadata: Metadata = {
+  title: { absolute: HOME_TITLE },
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: SITE_NAME, url: "/", title: HOME_TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: HOME_TITLE, description: DESCRIPTION },
+};
 export const revalidate = 300;
 export default function Page() {
   return <FeedPage feed="top" />;
