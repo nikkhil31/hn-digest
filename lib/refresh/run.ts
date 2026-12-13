@@ -3,7 +3,7 @@ import type { FlatComment } from "../hn/algolia";
 import type { ArticleResult } from "../article/extract";
 import { makeDigest, RateLimitError, TransientAIError, MODEL, type Generate } from "../ai/gemini";
 import { selectComments } from "../ai/select";
-import { canSpend, record, type Usage } from "../ai/budget";
+import { canSpend, record, CALL_GAP_MS, nextDayStart, type Usage } from "../ai/budget";
 import { governingFeed, needsDigest } from "./rules";
 import * as q from "../db/queries";
 
@@ -18,13 +18,23 @@ export type Deps = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-export type RunSummary = { storiesSeen: number; digestsMade: number; aiCalls: number; errors: string[]; ok: boolean; skipped?: boolean };
+export type RunSummary = {
+  storiesSeen: number; digestsMade: number; aiCalls: number; errors: string[]; ok: boolean; skipped?: boolean;
+  /** Why AI work stopped early without a failure: a rate limit, not an error. */
+  paused?: "minute-limit" | "daily-limit" | "deadline";
+};
 
 const PRIORITY: Feed[] = ["top", "best", "new"];
-/** Gemini free tier allows 15 requests per minute, so keep calls at least this far apart. */
-export const MIN_CALL_GAP_MS = 4_500;
-/** Stop the run after this many temporary Gemini outages (503/UNAVAILABLE) in a row. */
-export const MAX_CONSECUTIVE_TRANSIENT = 3;
+/** Stop AI work for the run after this many temporary Gemini outages (503/UNAVAILABLE). Retrying an overloaded model only burns quota. */
+export const MAX_TRANSIENT_PER_RUN = 2;
+/** How long to wait after a per-minute 429 that gave no retry delay. */
+export const DEFAULT_RETRY_DELAY_MS = 20_000;
+/** Longest wait we accept after a per-minute 429 inside one run. */
+const MAX_RETRY_WAIT_MS = 35_000;
+
+class PausedError extends Error {
+  constructor(readonly reason: NonNullable<RunSummary["paused"]>) { super(`paused: ${reason}`); }
+}
 
 async function mapLimit<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -35,10 +45,10 @@ async function mapLimit<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): 
   return out;
 }
 
-/** Reject if work takes longer than ms, so one stuck story cannot eat the whole function budget. */
-function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+/** Reject if work takes longer than ms, and abort `ctl` so the orphaned work makes no further calls. */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string, ctl?: AbortController): Promise<T> {
   let t: ReturnType<typeof setTimeout>;
-  const timer = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`${what} timed out after ${ms}ms`)), ms); });
+  const timer = new Promise<never>((_, rej) => { t = setTimeout(() => { ctl?.abort(); rej(new Error(`${what} timed out after ${ms}ms`)); }, ms); });
   return Promise.race([p, timer]).finally(() => clearTimeout(t));
 }
 
@@ -58,7 +68,29 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
     byFeed: Object.fromEntries(PRIORITY.map((f) => [f, usage.byFeed[f] - before.byFeed[f]])),
   });
   let digestsMade = 0, storiesSeen = 0;
-  let lastCallAt = 0, transientStreak = 0;
+  let transientCount = 0, gapMultiplier = 1;
+  let paused: RunSummary["paused"];
+  const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  /** Sleep, but wake early (rejecting) if the story's signal aborts. */
+  const sleepFor = (ms: number, signal?: AbortSignal) => {
+    const sleeping = (deps.sleep ?? realSleep)(ms);
+    if (!signal) return sleeping;
+    if (signal.aborted) return Promise.reject(new Error("cancelled"));
+    return Promise.race([sleeping, new Promise<never>((_, rej) => signal.addEventListener("abort", () => rej(new Error("cancelled")), { once: true }))]);
+  };
+  /**
+   * Claim the next call slot from the database (shared by every trigger) and wait for it. Counts the call.
+   * Throws PausedError if the slot is past the run deadline.
+   */
+  const takeCallSlot = async (feed: Feed, signal: AbortSignal) => {
+    const slot = await q.reserveCallSlot(deps.now(), CALL_GAP_MS * gapMultiplier);
+    const wait = slot.getTime() - deps.now().getTime();
+    if (slot.getTime() > deadline) throw new PausedError("deadline");
+    if (wait > 0) await sleepFor(wait, signal);
+    record(usage, feed);
+    const s = spent();
+    await q.saveRunUsage(runId, s.aiCalls, s.byFeed);
+  };
   let okFeeds: Feed[] = [];
   try {
     const feedIds: Partial<Record<Feed, number[]>> = {};
@@ -101,72 +133,97 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
     const existing = await q.digestsFor(candidates.map((c) => c.item.id));
     log(`stories saved, ${candidates.length} candidates`);
 
-    for (const { item, feeds } of candidates) {
+    const exhausted = await q.exhaustedUntil(deps.now());
+    if (exhausted) { paused = "daily-limit"; log(`gemini daily quota used up until ${exhausted.toISOString()}, skipping AI work`); }
+
+    stories: for (const { item, feeds } of candidates) {
+      if (paused) break;
       if (deps.now().getTime() > deadline) break;
       const feed = governingFeed(feeds)!;
       const commentCount = item.descendants ?? 0;
       const ex = existing.get(item.id) ?? null;
       if (!needsDigest({ feeds, commentCount, existing: ex, now: deps.now() })) continue;
       if (!canSpend(feed, usage)) continue;
-      try {
-        log(`story ${item.id} start`);
-        const remaining = Math.max(2_000, deadline + 6_000 - deps.now().getTime());
-        const [comments, article] = await withTimeout(Promise.all([
-          commentCount > 0 ? deps.fetchComments(item.id) : Promise.resolve([] as FlatComment[]),
-          deps.fetchArticle(item.url),
-        ]), Math.min(15_000, remaining), "comments/article fetch");
-        log(`story ${item.id} fetched`);
-        if (comments.length) {
-          await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
-        }
-        const picked = selectComments(comments.map((c) => ({ ...c })));
-        const articleText = article.ok ? article.text : null;
-        if (!articleText && picked.length === 0) {
-          await q.saveDigest({ storyId: item.id, status: "article_unreadable", commentCountAtDigest: commentCount, commentsRead: 0, model: null });
-          digestsMade++;
-          continue;
-        }
-        const out = await withTimeout(makeDigest(
-          { title: item.title!, domain: domainOf(item.url), articleText, comments: picked, commentCount },
-          deps.generate,
-          {
-            // count every call, retries included; a retry only runs if the budget still allows it
-            beforeCall: async (attempt) => {
-              if (attempt > 0 && (!canSpend(feed, usage) || deps.now().getTime() > deadline)) return false;
-              const wait = lastCallAt + MIN_CALL_GAP_MS - deps.now().getTime();
-              if (wait > 0) await (deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))))(wait);
-              // the outer timeout may have fired during the sleep: do not spend a call after the run moved on
-              if (deps.now().getTime() > deadline + 6_000) throw new TransientAIError("run deadline passed before call");
-              lastCallAt = deps.now().getTime();
-              record(usage, feed);
-              const s = spent();
-              await q.saveRunUsage(runId, s.aiCalls, s.byFeed);
-              return true;
+
+      // a per-minute 429 waits and retries the same story once, without counting a failure
+      for (let rateTry = 0; rateTry < 2; rateTry++) {
+        // one controller per story: when the story times out, its Gemini call and its spacing wait are cancelled
+        const ctl = new AbortController();
+        try {
+          log(`story ${item.id} start`);
+          const remaining = Math.max(2_000, deadline + 6_000 - deps.now().getTime());
+          const [comments, article] = await withTimeout(Promise.all([
+            commentCount > 0 ? deps.fetchComments(item.id) : Promise.resolve([] as FlatComment[]),
+            deps.fetchArticle(item.url),
+          ]), Math.min(15_000, remaining), "comments/article fetch");
+          log(`story ${item.id} fetched`);
+          if (comments.length) {
+            await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
+          }
+          const picked = selectComments(comments.map((c) => ({ ...c })));
+          const articleText = article.ok ? article.text : null;
+          if (!articleText && picked.length === 0) {
+            await q.saveDigest({ storyId: item.id, status: "article_unreadable", commentCountAtDigest: commentCount, commentsRead: 0, model: null });
+            digestsMade++;
+            continue stories;
+          }
+          // The spacing wait for the first call happens here, outside the story timeout, so waiting never counts as a failure.
+          await takeCallSlot(feed, ctl.signal);
+          const out = await withTimeout(makeDigest(
+            { title: item.title!, domain: domainOf(item.url), articleText, comments: picked, commentCount },
+            deps.generate,
+            {
+              signal: ctl.signal,
+              // attempt 0 was counted and spaced above; a retry (bad JSON) is spaced and counted like any call, if the budget allows
+              beforeCall: async (attempt) => {
+                if (attempt === 0) return true;
+                if (!canSpend(feed, usage) || deps.now().getTime() > deadline) return false;
+                try { await takeCallSlot(feed, ctl.signal); } catch (e) { if (e instanceof PausedError) return false; throw e; }
+                return true;
+              },
             },
-          },
-        ), Math.min(40_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "digest");
-        log(`story ${item.id} digested`);
-        await q.saveDigest({
-          storyId: item.id, status: article.ok ? "ready" : "article_unreadable",
-          oneLiner: out.digest.oneLiner, articleTldr: out.digest.articleTldr, keyPoints: out.digest.keyPoints,
-          camps: out.digest.camps, disagreements: out.digest.disagreements, shapeTag: out.digest.shapeTag,
-          commentsRead: picked.length, commentCountAtDigest: commentCount, failCount: 0,
-          model: MODEL, tokensIn: out.tokensIn, tokensOut: out.tokensOut,
-        });
-        await q.replaceCommentCamps(item.id, out.digest.camps);
-        digestsMade++;
-        transientStreak = 0;
-      } catch (e) {
-        if (e instanceof RateLimitError) { errors.push(`rate limited, stopping run`); break; }
-        errors.push(`story ${item.id}: ${msg(e)}`);
-        log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
-        if (e instanceof TransientAIError) {
-          // a Gemini outage is not the story's fault: leave its retry count alone, and stop if it keeps happening
-          if (++transientStreak >= MAX_CONSECUTIVE_TRANSIENT) { errors.push("gemini unavailable, stopping run"); break; }
-          continue;
+          ), Math.min(40_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "digest", ctl);
+          log(`story ${item.id} digested`);
+          await q.saveDigest({
+            storyId: item.id, status: article.ok ? "ready" : "article_unreadable",
+            oneLiner: out.digest.oneLiner, articleTldr: out.digest.articleTldr, keyPoints: out.digest.keyPoints,
+            camps: out.digest.camps, disagreements: out.digest.disagreements, shapeTag: out.digest.shapeTag,
+            commentsRead: picked.length, commentCountAtDigest: commentCount, failCount: 0,
+            model: MODEL, tokensIn: out.tokensIn, tokensOut: out.tokensOut,
+          });
+          await q.replaceCommentCamps(item.id, out.digest.camps);
+          digestsMade++;
+          continue stories;
+        } catch (e) {
+          if (e instanceof PausedError) { paused = e.reason; break stories; }
+          if (e instanceof RateLimitError) {
+            if (e.kind === "day") {
+              const until = nextDayStart(deps.now());
+              await q.markExhausted(until);
+              paused = "daily-limit";
+              log(`gemini daily quota hit, no AI calls until ${until.toISOString()}`);
+              break stories;
+            }
+            // per-minute (or unknown): slow down for the rest of the run, wait what Google asked, then retry this story once
+            gapMultiplier = Math.min(4, gapMultiplier * 2);
+            const wait = (e.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS) + Math.floor(Math.random() * 3_000);
+            if (rateTry === 1 || wait > MAX_RETRY_WAIT_MS || deps.now().getTime() + wait > deadline) {
+              paused = "minute-limit"; log(`gemini per-minute limit, pausing run`); break stories;
+            }
+            log(`gemini per-minute limit, waiting ${wait}ms`);
+            await sleepFor(wait);
+            continue; // retry the same story
+          }
+          errors.push(`story ${item.id}: ${msg(e)}`);
+          log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
+          if (e instanceof TransientAIError) {
+            // a Gemini outage is not the story's fault: leave its retry count alone, and stop AI work if it keeps happening
+            if (++transientCount >= MAX_TRANSIENT_PER_RUN) { errors.push("gemini unavailable, stopping run"); break stories; }
+            continue stories;
+          }
+          try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
+          continue stories;
         }
-        transientStreak = 0;
-        try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
       }
     }
   } catch (e) {
@@ -179,7 +236,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
   await q.finishRun(runId, {
     storiesSeen, digestsMade, aiCalls, aiCallsByFeed: byFeed, errors: errors.slice(0, 50), ok,
   });
-  return { storiesSeen, digestsMade, aiCalls, errors, ok };
+  return { storiesSeen, digestsMade, aiCalls, errors, ok, ...(paused ? { paused } : {}) };
 }
 
 function msg(e: unknown) { return e instanceof Error ? e.message : String(e); }

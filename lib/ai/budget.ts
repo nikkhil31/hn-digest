@@ -1,7 +1,17 @@
 import type { Feed } from "../hn/firebase";
 
-export const DAILY_CAP = 400;
+/** Google's free-tier daily request limit is 500; stay under it. Override with AI_DAILY_CAP. */
+export const DAILY_CAP = envInt("AI_DAILY_CAP", 450);
 export const SOFT_LIMITS: Record<Feed, number> = { top: 220, best: 60, new: 100 };
+/** Google's free tier allows 15 requests per minute; default to 10 so there is headroom. Override with AI_RPM. */
+export const AI_RPM = envInt("AI_RPM", 10);
+/** Minimum time between the starts of two Gemini calls. */
+export const CALL_GAP_MS = Math.ceil(60_000 / Math.max(1, AI_RPM));
+
+function envInt(name: string, fallback: number): number {
+  const n = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
 export type Usage = { total: number; byFeed: Record<Feed, number> };
 
@@ -15,9 +25,32 @@ export function canSpend(feed: Feed, usage: Usage, cap = DAILY_CAP, soft = SOFT_
   return usage.byFeed[feed] < soft[feed];
 }
 
-/** Start of the budget day (UTC). */
+const PACIFIC = "America/Los_Angeles";
+
+/** Milliseconds that Pacific time is behind UTC at this instant (28_800_000 in winter, 25_200_000 in summer). */
+function pacificOffsetMs(at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: PACIFIC, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(at);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second"));
+  return Math.round(at.getTime() / 1000) * 1000 - asUtc;
+}
+
+/** Midnight Pacific at the start of the day containing `now`. Google resets the daily quota then. */
 export function dayStart(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const off = pacificOffsetMs(now);
+  const local = new Date(now.getTime() - off); // UTC fields now read as Pacific wall-clock
+  const midnightLocal = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  // the offset can differ at midnight on a DST change day, so recompute it at the guess
+  return new Date(midnightLocal + pacificOffsetMs(new Date(midnightLocal + off)));
+}
+
+/** The next midnight Pacific after `now`: when a per-day quota error clears. */
+export function nextDayStart(now: Date): Date {
+  // 36 hours later is always inside the next Pacific day, whatever DST does
+  return dayStart(new Date(dayStart(now).getTime() + 36 * 3_600_000));
 }
 
 export function record(usage: Usage, feed: Feed): void {

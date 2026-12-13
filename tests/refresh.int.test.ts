@@ -5,8 +5,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { runRefresh, MIN_CALL_GAP_MS, type Deps } from "@/lib/refresh/run";
-import { RateLimitError, TransientAIError } from "@/lib/ai/gemini";
+import { runRefresh, type Deps } from "@/lib/refresh/run";
+import { CALL_GAP_MS, DAILY_CAP } from "@/lib/ai/budget";
+import { RateLimitError, TransientAIError, parseRateLimit } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -53,12 +54,81 @@ describe("refresh run", () => {
     expect((await db.select().from(schema.commentCamps)).length).toBeGreaterThan(0);
   });
 
-  it("stops the run on a 429 and leaves the rest queued", async () => {
+  const ok = () => ({ text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 });
+
+  it("a per-minute 429 waits, retries the same story, and does not count a failure", async () => {
     let n = 0;
-    const r = await runRefresh(deps({ generate: async () => { if (n++ === 1) throw new RateLimitError("429"); return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 }; } }));
-    expect(r.digestsMade).toBe(1);
-    expect(r.errors.join()).toMatch(/rate limited/);
-    expect((await db.select().from(schema.digests)).length).toBe(1);
+    const sleeps: number[] = [];
+    const r = await runRefresh(deps({
+      sleep: async (ms) => { sleeps.push(ms); },
+      generate: async () => { if (n++ === 1) throw new RateLimitError("429", "minute", 12_000); return ok(); },
+    }));
+    expect(r.digestsMade).toBe(2);
+    expect(r.paused).toBeUndefined();
+    expect(sleeps.some((ms) => ms >= 12_000 && ms < 15_000)).toBe(true);
+    expect((await db.select().from(schema.digests)).every((d) => d.status === "ready" && d.failCount === 0)).toBe(true);
+  });
+
+  it("pauses (not an error, no failure) when the per-minute 429 repeats", async () => {
+    const r = await runRefresh(deps({ generate: async () => { throw new RateLimitError("429", "minute", 5_000); } }));
+    expect(r.paused).toBe("minute-limit");
+    expect(r.digestsMade).toBe(0);
+    expect(r.errors).toEqual([]);
+    expect(await db.select().from(schema.digests)).toHaveLength(0);
+  });
+
+  it("pauses instead of waiting when the retry delay does not fit", async () => {
+    let calls = 0;
+    const r = await runRefresh(deps({ generate: async () => { calls++; throw new RateLimitError("429", "minute", 50_000); } }));
+    expect(calls).toBe(1);
+    expect(r.paused).toBe("minute-limit");
+  });
+
+  it("a per-day 429 stops AI work until midnight Pacific, and later runs skip it", async () => {
+    let calls = 0;
+    const r = await runRefresh(deps({ generate: async () => { calls++; throw new RateLimitError("429", "day"); } }));
+    expect(r.paused).toBe("daily-limit");
+    expect(calls).toBe(1);
+    const [st] = await db.select().from(schema.aiState);
+    expect(st.exhaustedUntil?.toISOString()).toBe("2026-12-12T08:00:00.000Z");
+    const r2 = await runRefresh(deps({ generate: async () => { calls++; return ok(); } }));
+    expect(calls).toBe(1);
+    expect(r2.paused).toBe("daily-limit");
+    expect(r2.storiesSeen).toBe(2); // feeds are still refreshed
+    // after the reset, work resumes
+    const later = new Date("2026-12-12T08:01:00Z");
+    const r3 = await runRefresh(deps({ now: () => later, generate: async () => { calls++; return ok(); } }));
+    expect(r3.digestsMade).toBe(2);
+  });
+
+  it("a story timeout cancels its Gemini call and makes no further calls", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined, calls = 0;
+      const run = runRefresh(deps({
+        items: { 1: item(1) }, top: [1], now: () => new Date(),
+        generate: (_s, _u, sig) => { calls++; signal = sig; return new Promise(() => {}); }, // never answers
+      }), { budgetMs: 50_000 });
+      await vi.advanceTimersByTimeAsync(60_000);
+      const r = await run;
+      expect(signal?.aborted).toBe(true);
+      expect(calls).toBe(1);
+      expect(r.errors.join()).toMatch(/timed out/);
+      expect((await db.select().from(schema.digests))[0].failCount).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("shares call spacing across runs through the database", async () => {
+    const stamps: number[] = [];
+    let t = NOW.getTime();
+    const mk = (id: number) => deps({
+      items: { [id]: item(id) }, top: [id], now: () => new Date(t), sleep: async (ms) => { t += ms; },
+      generate: async () => { stamps.push(t); return ok(); },
+    });
+    await runRefresh(mk(1));
+    await runRefresh(mk(2)); // a separate run right after: must still wait out the gap
+    expect(stamps).toHaveLength(2);
+    expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(CALL_GAP_MS);
   });
 
   it("a transient Gemini error does not burn fail_count and does not mark the story failed", async () => {
@@ -67,33 +137,33 @@ describe("refresh run", () => {
     expect(await db.select().from(schema.digests)).toHaveLength(0);
   });
 
-  it("stops after 3 transient errors in a row", async () => {
+  it("stops AI work after 2 temporary outages in one run", async () => {
     const ids = [1, 2, 3, 4, 5];
     const items = Object.fromEntries(ids.map((i) => [i, item(i)]));
     let calls = 0;
     const r = await runRefresh(deps({ items, top: ids, generate: async () => { calls++; throw new TransientAIError("503"); } }));
-    expect(calls).toBe(3);
+    expect(calls).toBe(2);
     expect(r.errors.join()).toMatch(/gemini unavailable, stopping run/);
   });
 
-  it("a success resets the transient streak, and a plain error still bumps fail_count", async () => {
+  it("a plain error still bumps fail_count, and a single 503 does not", async () => {
     const ids = [1, 2, 3, 4];
     const items = Object.fromEntries(ids.map((i) => [i, item(i)]));
     let n = 0;
     const r = await runRefresh(deps({ items, top: ids, generate: async () => {
       const k = n++;
-      if (k === 0 || k === 1) throw new TransientAIError("503");
-      if (k === 2) return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      if (k === 0) throw new TransientAIError("503");
+      if (k === 1) return ok();
       throw new Error("boom");
     } }));
     expect(r.errors.join()).not.toMatch(/gemini unavailable/);
     expect(r.digestsMade).toBe(1);
-    const failed = (await db.select().from(schema.digests)).filter((d) => d.status === "failed");
-    expect(failed.length).toBeGreaterThan(0);
-    expect(failed.every((d) => d.failCount === 1)).toBe(true);
+    const rows = await db.select().from(schema.digests);
+    expect(rows.filter((d) => d.status === "failed").every((d) => d.failCount === 1)).toBe(true);
+    expect(rows.filter((d) => d.status === "failed").length).toBeGreaterThan(0);
   });
 
-  it("keeps Gemini calls at least MIN_CALL_GAP_MS apart", async () => {
+  it("keeps Gemini calls at least CALL_GAP_MS apart", async () => {
     let t = NOW.getTime();
     const stamps: number[] = [];
     await runRefresh(deps({
@@ -101,7 +171,7 @@ describe("refresh run", () => {
       generate: async () => { stamps.push(t); return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 }; },
     }));
     expect(stamps).toHaveLength(2);
-    expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(MIN_CALL_GAP_MS);
+    expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(CALL_GAP_MS);
   });
 
   it("marks an unreadable article but still digests the discussion", async () => {
@@ -134,7 +204,7 @@ describe("refresh run", () => {
   });
 
   it("respects the daily cap", async () => {
-    await db.insert(schema.refreshRuns).values({ aiCalls: 400, aiCallsByFeed: { top: 220, best: 60, new: 100 }, startedAt: NOW });
+    await db.insert(schema.refreshRuns).values({ aiCalls: DAILY_CAP, aiCallsByFeed: { top: 220, best: 60, new: 100 }, startedAt: NOW });
     const r = await runRefresh(deps());
     expect(r.aiCalls).toBe(0);
   });
