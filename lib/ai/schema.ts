@@ -120,17 +120,74 @@ export function extractJson(text: string): unknown {
   return JSON.parse(t.slice(start, end + 1));
 }
 
-/** Parse + validate a model reply. Throws on anything we should not save (caller may retry). */
-export function parseDigest(text: string): RawDigest {
-  // check the raw reply too: cleanText would strip a leaked <data-…> tag before we could see it
-  if (looksLeaked(text)) throw new Error("output echoes instructions (possible injection)");
-  const json = extractJson(text);
+/** Validate one parsed digest object. Throws on anything we should not save. */
+export function validateDigestObject(json: unknown): RawDigest {
   if (json === null || typeof json !== "object" || Array.isArray(json)) throw new Error("output is not a JSON object");
   const d = digestSchema.parse(json);
   const all = [d.one_liner, d.article_tldr ?? "", ...d.key_points,
     ...d.camps.flatMap((c) => [c.title, c.summary]), ...d.disagreements.flatMap((x) => [x.topic, x.a, x.b])];
   if (all.some(looksLeaked)) throw new Error("output echoes instructions (possible injection)");
   return d;
+}
+
+/** Parse + validate a model reply. Throws on anything we should not save (caller may retry). */
+export function parseDigest(text: string): RawDigest {
+  // check the raw reply too: cleanText would strip a leaked <data-…> tag before we could see it
+  if (looksLeaked(text)) throw new Error("output echoes instructions (possible injection)");
+  return validateDigestObject(extractJson(text));
+}
+
+/** Same digest keys plus the story id the digest belongs to, wrapped in {digests: [...]} for batched calls. */
+export const BATCH_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    digests: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { story_id: { type: "integer" }, ...DIGEST_JSON_SCHEMA.properties },
+        required: ["story_id", ...DIGEST_JSON_SCHEMA.required],
+      },
+    },
+  },
+  required: ["digests"],
+} as const;
+
+export type BatchItemResult = { ok: true; digest: RawDigest } | { ok: false; error: string };
+
+/**
+ * Parse a batched reply. Each item is validated alone, so one bad digest does not cost the others.
+ * Returns a result for every expected id: missing, duplicate-free, unknown ids are ignored.
+ */
+export function parseBatch(text: string, expectedIds: number[]): Map<number, BatchItemResult> {
+  const out = new Map<number, BatchItemResult>();
+  let items: unknown[];
+  try {
+    const json = extractJson(text);
+    const list = (json as { digests?: unknown } | null)?.digests;
+    if (!Array.isArray(list)) throw new Error("no digests array");
+    items = list;
+  } catch (e) {
+    for (const id of expectedIds) out.set(id, { ok: false, error: e instanceof Error ? e.message : "bad output" });
+    return out;
+  }
+  const expected = new Set(expectedIds);
+  for (const item of items) {
+    const idRaw = (item as { story_id?: unknown } | null)?.story_id;
+    const id = Number(idRaw);
+    if (!Number.isInteger(id) || !expected.has(id) || out.has(id)) continue;
+    try {
+      // leak check on this item's own text, so one story's injected output cannot sink the others
+      if (looksLeaked(JSON.stringify(item))) throw new Error("output echoes instructions (possible injection)");
+      const { story_id: _ignored, ...rest } = item as Record<string, unknown>;
+      void _ignored;
+      out.set(id, { ok: true, digest: validateDigestObject(rest) });
+    } catch (e) {
+      out.set(id, { ok: false, error: e instanceof Error ? e.message : "bad output" });
+    }
+  }
+  for (const id of expectedIds) if (!out.has(id)) out.set(id, { ok: false, error: "missing from batch output" });
+  return out;
 }
 
 export type CleanDigest = {
