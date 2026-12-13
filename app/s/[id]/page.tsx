@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { ThreadShape } from "@/components/ThreadShape";
 import { Provenance } from "@/components/Provenance";
+import { KeyPoints } from "@/components/KeyPoints";
 import { httpUrl, jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
@@ -45,6 +46,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   for (const t of cited) if (!campOf.has(t.commentId)) campOf.set(t.commentId, t.campIndex);
   const citedIds = new Set(cited.map((t) => t.commentId));
   const camps = digest?.camps ?? [];
+  const keyPoints = digest?.keyPoints ?? [];
   const hnUrl = `https://news.ycombinator.com/item?id=${story.hnId}`;
   const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
   const hasDigest = !!digest?.oneLiner;
@@ -97,12 +99,21 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <p className="ai-kicker">AI digest{digest!.status === "article_unreadable" ? " · discussion only" : " · article + discussion"}</p>
                 <h2 id="tldr" className="ai-lead" style={{ margin: "6px 0 0" }}>{digest!.oneLiner}</h2>
                 {digest!.status === "article_unreadable" ? (
-                  <p className="muted" style={{ marginBottom: 0 }}>The article could not be read, so this digest covers the discussion only.</p>
-                ) : digest!.articleTldr ? (
+                  <p className="muted" style={{ margin: "12px 0 0" }}>The article could not be read, so this digest covers the discussion only.</p>
+                ) : keyPoints.length > 0 ? (
                   <>
-                    <p className="ai-text" style={{ margin: "12px 0 8px" }}>{digest!.articleTldr}</p>
-                    {digest!.keyPoints && digest!.keyPoints.length > 0 && <ul className="ai-text" style={{ margin: 0, paddingLeft: 20 }}>{digest!.keyPoints.map((k, i) => <li key={i}>{k}</li>)}</ul>}
+                    <h3 className="ai-sub">Key points</h3>
+                    <KeyPoints points={keyPoints} />
+                    {digest!.articleTldr && (
+                      <details className="ai-more">
+                        <summary>More detail</summary>
+                        <p className="ai-text">{digest!.articleTldr}</p>
+                      </details>
+                    )}
                   </>
+                ) : digest!.articleTldr ? (
+                  // no bullets to scan: the summary is the only article text, so keep it open
+                  <p className="ai-text" style={{ margin: "14px 0 0" }}>{digest!.articleTldr}</p>
                 ) : null}
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
               </section>
@@ -127,7 +138,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, marginBottom: 16 }}>
                   {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
                 </div>
-                <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
+                <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 20 }}>
                   {camps.map((c, i) => (
                     <li key={i}>
                       <p style={{ margin: 0, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
@@ -141,12 +152,16 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                   ))}
                 </ol>
                 {digest!.disagreements && digest!.disagreements.length > 0 && (
-                  <div style={{ marginTop: 20 }}>
-                    <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Where they disagree</h3>
+                  <details className="ai-more">
+                    <summary>Where they disagree · {digest!.disagreements.length}</summary>
                     {digest!.disagreements.map((x, i) => (
-                      <p key={i} className="ai-text" style={{ margin: "0 0 10px", fontSize: 15 }}><strong>{x.topic}</strong><br />A: {x.a}<br />B: {x.b}</p>
+                      <div key={i} className="ai-dis">
+                        <p className="ai-dis-topic">{x.topic}</p>
+                        <p className="ai-text"><span className="mono muted">A</span> {x.a}</p>
+                        <p className="ai-text"><span className="mono muted">B</span> {x.b}</p>
+                      </div>
                     ))}
-                  </div>
+                  </details>
                 )}
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
               </section>

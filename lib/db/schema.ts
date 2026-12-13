@@ -42,6 +42,8 @@ export const comments = pgTable(
 
 export type Camp = { title: string; share: number; summary: string; citedCommentIds: number[] };
 export type Disagreement = { topic: string; a: string; b: string };
+/** Bold lead + one sentence. Older digests hold plain strings. */
+export type KeyPoint = string | { lead: string; text: string };
 
 export const digests = pgTable(
   "digests",
@@ -50,7 +52,7 @@ export const digests = pgTable(
     status: text("status", { enum: ["queued", "ready", "article_unreadable", "failed"] }).notNull(),
     oneLiner: text("one_liner"),
     articleTldr: text("article_tldr"),
-    keyPoints: jsonb("key_points").$type<string[]>(),
+    keyPoints: jsonb("key_points").$type<KeyPoint[]>(),
     camps: jsonb("camps").$type<Camp[]>(),
     disagreements: jsonb("disagreements").$type<Disagreement[]>(),
     shapeTag: text("shape_tag"),
