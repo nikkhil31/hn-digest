@@ -24,5 +24,6 @@ jobs:
             echo "::error::Missing APP_URL or REFRESH_SECRET repo secret"
             exit 1
           fi
-          curl -fsS --max-time 90 --retry 2 --retry-delay 10 --retry-all-errors \
+          case "$APP_URL" in https://*) ;; *) echo "::error::APP_URL must start with https://"; exit 1 ;; esac
+          curl -fsS --max-time 90 --retry 2 --retry-delay 10 \
             -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/refresh" > /dev/null
