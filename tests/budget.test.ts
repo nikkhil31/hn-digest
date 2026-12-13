@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canSpend, dayStart, nextDayStart, DAILY_CAP, CALL_GAP_MS,  emptyUsage, record } from "@/lib/ai/budget";
+import { canSpend, dayStart, nextDayStart, DAILY_CAP, CALL_GAP_MS, FIRST_DIGEST_RESERVE, SOFT_LIMITS, emptyUsage, record } from "@/lib/ai/budget";
 
 describe("budget", () => {
   it("enforces soft limits per feed", () => {
@@ -12,6 +12,22 @@ describe("budget", () => {
     const u = emptyUsage();
     u.total = DAILY_CAP;
     expect(canSpend("top", u)).toBe(false);
+  });
+  it("keeps the first-digest reserve out of the Top soft limit", () => {
+    const u = emptyUsage();
+    u.total = u.byFeed.top = SOFT_LIMITS.top - FIRST_DIGEST_RESERVE;
+    expect(u.total).toBeLessThan(DAILY_CAP - FIRST_DIGEST_RESERVE); // the cap alone would not stop it
+    expect(canSpend("top", u, undefined, undefined, true)).toBe(false);
+    expect(canSpend("top", u)).toBe(true); // first digests may still use the reserve
+    expect(canSpend("best", u, undefined, undefined, true)).toBe(true); // Best re-digests are not held back by Top's reserve
+    u.byFeed.top--; u.total--;
+    expect(canSpend("top", u, undefined, undefined, true)).toBe(true);
+  });
+  it("keeps the first-digest reserve out of the daily cap", () => {
+    const u = emptyUsage();
+    u.total = DAILY_CAP - FIRST_DIGEST_RESERVE;
+    expect(canSpend("best", u, undefined, undefined, true)).toBe(false);
+    expect(canSpend("best", u)).toBe(true);
   });
   it("spaces calls 6s apart by default (10 per minute)", () => {
     expect(CALL_GAP_MS).toBe(6_000);

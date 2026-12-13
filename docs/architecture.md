@@ -13,7 +13,8 @@ A short tour for contributors. The code is small; start with `lib/refresh/run.ts
 3. Pick stories that need a digest (`lib/refresh/rules.ts`). The governing feed is Top, then Best, then New:
    - no digest yet: digest it (New needs at least 5 comments);
    - failed: retry up to 3 times;
-   - otherwise re-digest only if comments grew by more than 25%, or grew at all and the digest is older than 2 hours (12 hours for Best). Stories only in New are never re-digested.
+   - otherwise re-digest only if the digest is at least 1 hour old and comments grew by more than 25%, or grew at all and the digest is older than 2 hours (12 hours for Best). Stories only in New are never re-digested.
+   - queue order each run: first digests of Top stories, then failed stories with retries left, then first digests of Best and New, then re-digests. Re-digests cannot use the last 60 calls of the day's cap or of the Top soft limit, so new stories always get a digest.
 4. For each picked story, in priority order, while time and budget remain:
    - fetch the comment tree from Algolia (`lib/hn/algolia.ts`) and the article (`lib/article/extract.ts`: manual redirects, public-IP checks on every hop, size cap, Readability, PDFs and paywalls marked unreadable);
    - select up to 150 comments, breadth first, at most 4 deep, each cut to 800 characters (`lib/ai/select.ts`);

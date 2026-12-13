@@ -20,26 +20,37 @@ export function governingFeed(feeds: Feed[]): Feed | null {
   return null;
 }
 
-export function needsDigest(input: {
+/** What kind of AI work a story needs, which decides its place in the queue. */
+export type DigestKind = "first" | "retry" | "redigest" | null;
+
+/** A digest is not redone sooner than this after it was made, so a hot thread cannot use a call every run. */
+export const MIN_REDIGEST_AGE_MS = HOUR;
+
+export function digestKind(input: {
   feeds: Feed[]; commentCount: number; existing: ExistingDigest; now: Date; retryFailed?: boolean;
-}): boolean {
+}): DigestKind {
   const feed = governingFeed(input.feeds);
-  if (!feed) return false;
+  if (!feed) return null;
   const { existing, commentCount, now } = input;
 
-  if (feed === "new" && commentCount < MIN_COMMENTS_NEW) return false;
+  if (feed === "new" && commentCount < MIN_COMMENTS_NEW) return null;
 
-  if (!existing || existing.status === "queued") return true;
+  if (!existing || existing.status === "queued") return "first";
   // failed: retry up to MAX_FAILS times, then wait for the normal re-digest trigger below
-  if (existing.status === "failed" && existing.failCount < MAX_FAILS) return true;
+  if (existing.status === "failed" && existing.failCount < MAX_FAILS) return "retry";
 
   // a digest exists (ready or article_unreadable), or retries are used up (failed)
-  if (feed === "new") return false; // never re-digest while only in New
+  if (feed === "new") return null; // never re-digest while only in New
   const base = existing.commentCountAtDigest ?? 0;
   const grew = commentCount > base;
-  if (!grew) return false;
-  if (base === 0 || (commentCount - base) / base > GROWTH) return true;
+  if (!grew) return null;
   const ageMs = now.getTime() - existing.createdAt.getTime();
+  if (ageMs < MIN_REDIGEST_AGE_MS) return null;
+  if (base === 0 || (commentCount - base) / base > GROWTH) return "redigest";
   const maxAge = feed === "best" ? 12 * HOUR : 2 * HOUR;
-  return ageMs > maxAge;
+  return ageMs > maxAge ? "redigest" : null;
+}
+
+export function needsDigest(input: Parameters<typeof digestKind>[0]): boolean {
+  return digestKind(input) !== null;
 }
