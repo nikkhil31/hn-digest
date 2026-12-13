@@ -4,7 +4,7 @@ import { storyPage, lastGoodRun } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { Provenance } from "@/components/Provenance";
-import { jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
+import { httpUrl, jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
 export const revalidate = 300;
@@ -15,7 +15,8 @@ export async function generateStaticParams() { return []; }
 async function load(raw: string) {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) return null;
-  try { return await storyPage(id); } catch { return null; }
+  // A database error must surface as a 5xx, not a cacheable 404 that deindexes the story.
+  return storyPage(id);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -53,15 +54,16 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
     description: digest!.oneLiner,
     url: `${siteUrl()}${storyPath(story.hnId)}`,
     mainEntityOfPage: `${siteUrl()}${storyPath(story.hnId)}`,
-    datePublished: digest!.createdAt.toISOString(),
+    image: `${siteUrl()}${storyPath(story.hnId)}/opengraph-image`,
+    datePublished: story.createdAt.toISOString(),
     dateModified: digest!.createdAt.toISOString(),
     inLanguage: "en",
     author: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
     publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
     // Be explicit that the text is machine-written and based on someone else's work.
     creditText: "AI-generated digest of a Hacker News story and its discussion. Verify against the source.",
-    isBasedOn: story.url ?? hnUrl,
-    sameAs: hnUrl,
+    isBasedOn: httpUrl(story.url) ?? hnUrl,
+    citation: hnUrl,
   } : null;
   return (
     <>
@@ -75,7 +77,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           {story.domain && <span>{story.domain}</span>}
           <span>{age(story.createdAt)} ago</span>
           <a className="u" href={hnUrl} rel="noopener noreferrer">Discuss on HN ↗</a>
-          {story.url && <a className="u" href={story.url} rel="noopener noreferrer nofollow">Read article ↗</a>}
+          {httpUrl(story.url) && <a className="u" href={httpUrl(story.url)} rel="noopener noreferrer nofollow">Read article ↗</a>}
         </p>
 
         {!hasDigest && (

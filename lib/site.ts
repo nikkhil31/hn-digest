@@ -13,10 +13,15 @@ export function storyPath(id: number) { return `/s/${id}`; }
 
 /** Escape text for XML. */
 export function xml(s: string): string {
-  return s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
+  return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
 }
 
 /** Serialise JSON-LD safely for inline <script> (no "</script>" breakout). */
 export function jsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/** Only http(s) links are passed on to structured data. */
+export function httpUrl(u: string | null | undefined): string | undefined {
+  return u && /^https?:\/\//i.test(u) ? u : undefined;
 }

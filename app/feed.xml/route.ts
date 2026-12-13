@@ -24,6 +24,7 @@ export async function GET() {
   <link href="${xml(base + "/")}"/>
   <link rel="self" href="${xml(base + "/feed.xml")}"/>
   <updated>${updated}</updated>
+  <author><name>${SITE_NAME}</name></author>
 ${entries}
 </feed>
 `;

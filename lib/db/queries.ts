@@ -40,7 +40,7 @@ export async function saveComments(rows: (typeof comments.$inferInsert)[]) {
 
 export async function saveDigest(row: typeof digests.$inferInsert) {
   const { storyId, ...rest } = row;
-  await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: { ...rest, createdAt: sql`now()` } });
+  await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: row.status === "failed" ? { ...rest } : { ...rest, createdAt: sql`now()` } });
 }
 
 /** Record a failure. The comment count is stored so that, once retries are used up, the next attempt waits for real growth. */
@@ -132,13 +132,13 @@ export async function activityFor(ids: number[]) {
   return out;
 }
 
-/** Stories that have a real digest. Only these are worth indexing: the rest are a title and a comment tree. */
-export async function digestedStories(limit = 5000) {
+/** Stories that have a real digest (same test as the story page: a non-empty one-liner). Only these are worth indexing: the rest are a title and a comment tree. */
+export async function digestedStories(limit = 45000) {
   return db().select({
     id: stories.hnId, title: stories.title, url: stories.url, createdAt: stories.createdAt,
     lastSeenAt: stories.lastSeenAt, oneLiner: digests.oneLiner, digestAt: digests.createdAt,
   })
     .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
-    .where(sql`${digests.oneLiner} is not null and ${digests.status} in ('ready','article_unreadable')`)
+    .where(sql`${digests.oneLiner} is not null`)
     .orderBy(desc(digests.createdAt)).limit(limit);
 }

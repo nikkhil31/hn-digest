@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  robots: { index: true, follow: true, "max-image-preview": "large" },
   alternates: { canonical: "/", types: { "application/atom+xml": "/feed.xml" } },
   openGraph: { type: "website", siteName: SITE_NAME, title: SITE_NAME, description: SITE_DESCRIPTION, url: "/" },
   twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },

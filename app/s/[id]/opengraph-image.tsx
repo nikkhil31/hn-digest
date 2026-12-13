@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { storyPage } from "@/lib/db/queries";
 import { SITE_NAME } from "@/lib/site";
 
-export const alt = "Story digest";
+export const alt = "HN Digest story card";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const revalidate = 3600;
