@@ -89,3 +89,12 @@ export const refreshRuns = pgTable("refresh_runs", {
   // at most one unfinished run at a time (see startRun)
   uniqueIndex("refresh_runs_one_active").on(sql`(true)`).where(sql`finished_at is null`),
 ]);
+
+/** One row (id 1): shared Gemini pacing state, so every trigger (cron, manual, backup) respects the same spacing. */
+export const aiState = pgTable("ai_state", {
+  id: integer("id").primaryKey().default(1),
+  /** Start time of the most recently reserved Gemini call slot. */
+  lastAiCallAt: timestamp("last_ai_call_at", { withTimezone: true }),
+  /** Set after a per-day 429: no AI calls until this time (next midnight Pacific). */
+  exhaustedUntil: timestamp("exhausted_until", { withTimezone: true }),
+});

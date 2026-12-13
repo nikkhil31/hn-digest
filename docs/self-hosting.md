@@ -60,7 +60,9 @@ Things to know:
 ## 8. Tuning
 | What | Where |
 | --- | --- |
-| Daily AI call cap and per-feed limits | `DAILY_CAP`, `SOFT_LIMITS` in `lib/ai/budget.ts` |
+| Daily AI call cap (default 450, counted per Pacific day like Google does) | `AI_DAILY_CAP` env var |
+| Requests per minute (default 10; Google allows 15 on the free tier) | `AI_RPM` env var |
+| Per-feed daily limits | `SOFT_LIMITS` in `lib/ai/budget.ts` |
 | When a digest is re-run | `lib/refresh/rules.ts` |
 | Comments sent to the model | `MAX_COMMENTS`, `MAX_DEPTH`, `MAX_CHARS` in `lib/ai/select.ts` |
 | Model id | `GEMINI_MODEL` env var, or `MODEL` in `lib/ai/gemini.ts` |

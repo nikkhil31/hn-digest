@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "./client";
-import { comments, commentCamps, digests, feedRanks, refreshRuns, stories } from "./schema";
+import { aiState, comments, commentCamps, digests, feedRanks, refreshRuns, stories } from "./schema";
 import type { Feed } from "../hn/firebase";
 import { dayStart, emptyUsage, type Usage } from "../ai/budget";
 
@@ -154,4 +154,30 @@ export async function digestedStories(limit = 45000) {
     .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
     .where(sql`${digests.oneLiner} is not null`)
     .orderBy(desc(digests.createdAt)).limit(limit);
+}
+
+/**
+ * Claim the next Gemini call slot. Atomic, so concurrent triggers get distinct slots at least `gapMs` apart.
+ * Returns the slot start time; the caller waits until then before calling Gemini.
+ */
+export async function reserveCallSlot(now: Date, gapMs: number): Promise<Date> {
+  const nowIso = now.toISOString();
+  const [row] = await db().insert(aiState).values({ id: 1, lastAiCallAt: now })
+    .onConflictDoUpdate({
+      target: aiState.id,
+      set: { lastAiCallAt: sql`greatest(${nowIso}::timestamptz, ${aiState.lastAiCallAt} + (${gapMs} * interval '1 millisecond'))` },
+    })
+    .returning({ t: aiState.lastAiCallAt });
+  return row.t!;
+}
+
+/** When Gemini's daily quota clears, if a per-day 429 was seen and that time is still ahead. */
+export async function exhaustedUntil(now: Date): Promise<Date | null> {
+  const [r] = await db().select({ t: aiState.exhaustedUntil }).from(aiState).where(eq(aiState.id, 1));
+  return r?.t && r.t.getTime() > now.getTime() ? r.t : null;
+}
+
+export async function markExhausted(until: Date) {
+  await db().insert(aiState).values({ id: 1, exhaustedUntil: until })
+    .onConflictDoUpdate({ target: aiState.id, set: { exhaustedUntil: until } });
 }
