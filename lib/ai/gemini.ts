@@ -126,7 +126,14 @@ export async function makeBatchDigest(stories: BatchStoryInput[], generate: Gene
   for (const st of stories) {
     const p = parsed.get(st.id)!;
     if (!p.ok) { results.set(st.id, p); continue; }
-    const digest = cleanDigest(p.digest, new Set(st.comments.map((c) => c.hnId)), !!st.articleText);
+    const own = new Set(st.comments.map((c) => c.hnId));
+    // a citation of a comment that belongs to another story in the batch means the digests got mixed up
+    const foreign = new Set(stories.filter((o) => o.id !== st.id).flatMap((o) => o.comments.map((c) => c.hnId)));
+    if (p.digest.camps.some((c) => c.cited_comment_ids.some((id) => foreign.has(id) && !own.has(id)))) {
+      results.set(st.id, { ok: false, error: "digest cites a comment from another story in the batch" });
+      continue;
+    }
+    const digest = cleanDigest(p.digest, own, !!st.articleText);
     const other = namesOtherStory(digest.oneLiner, st.title, stories.filter((o) => o.id !== st.id).map((o) => o.title));
     results.set(st.id, other ? { ok: false, error: `digest names another story in the batch ("${other.slice(0, 60)}")` } : { ok: true, digest });
   }

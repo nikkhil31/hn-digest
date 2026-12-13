@@ -11,9 +11,10 @@ import * as q from "@/lib/db/queries";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
+// TODO: remove after the batching quality check (docs/rate-limit-plan.md 3.8). Temporary, not part of the product.
 /**
  * Quality check for batching (docs/rate-limit-plan.md 3.8). Digests already-stored stories with Gemini, either one per
- * call (mode=single, up to 6 ids) or all in one call (mode=batch, up to 4 ids), and returns the digests as JSON.
+ * call (mode=single, up to 3 ids) or all in one call (mode=batch, up to 4 ids), and returns the digests as JSON.
  * Saves nothing. Protected by the refresh secret. Example: /api/admin/batch-check?mode=batch&ids=1,2,3,4
  */
 export async function GET(req: Request) {
@@ -27,9 +28,11 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const mode = url.searchParams.get("mode");
   const ids = (url.searchParams.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  if ((mode !== "single" && mode !== "batch") || ids.length === 0 || ids.length > (mode === "single" ? 6 : 4)) {
-    return NextResponse.json({ error: "mode=single (1-6 ids) or mode=batch (1-4 ids), ids=comma,separated" }, { status: 400 });
+  if ((mode !== "single" && mode !== "batch") || ids.length === 0 || ids.length > (mode === "single" ? 3 : 4)) {
+    return NextResponse.json({ error: "mode=single (1-3 ids) or mode=batch (1-4 ids), ids=comma,separated" }, { status: 400 });
   }
+
+  if (await q.exhaustedUntil(new Date())) return NextResponse.json({ error: "Gemini daily quota is used up until the next Pacific midnight" }, { status: 429 });
 
   const pages = await Promise.all(ids.map((id) => q.storyPage(id)));
   const inputs = await Promise.all(pages.map(async (p, i) => {

@@ -37,6 +37,8 @@ const LEAK_PATTERNS = [
   /security rules/i,
   /untrusted text written by strangers/i,
   /untrusted data block/i,
+  /BATCH MODE/,
+  /story_id=/i,
   /\bdata-[0-9a-f]{12}\b/i,
 ];
 export function looksLeaked(s: string): boolean {
@@ -172,10 +174,14 @@ export function parseBatch(text: string, expectedIds: number[]): Map<number, Bat
     return out;
   }
   const expected = new Set(expectedIds);
+  const seen = new Set<number>(), dupes = new Set<number>();
   for (const item of items) {
     const idRaw = (item as { story_id?: unknown } | null)?.story_id;
     const id = Number(idRaw);
-    if (!Number.isInteger(id) || !expected.has(id) || out.has(id)) continue;
+    if (!Number.isInteger(id) || !expected.has(id)) continue;
+    // an id that appears twice cannot be trusted (a hostile article may have forged the first one): redo that story alone
+    if (seen.has(id)) { dupes.add(id); continue; }
+    seen.add(id);
     try {
       // leak check on this item's own text, so one story's injected output cannot sink the others
       if (looksLeaked(JSON.stringify(item))) throw new Error("output echoes instructions (possible injection)");
@@ -186,6 +192,7 @@ export function parseBatch(text: string, expectedIds: number[]): Map<number, Bat
       out.set(id, { ok: false, error: e instanceof Error ? e.message : "bad output" });
     }
   }
+  for (const id of dupes) out.set(id, { ok: false, error: "duplicate story_id in batch output" });
   for (const id of expectedIds) if (!out.has(id)) out.set(id, { ok: false, error: "missing from batch output" });
   return out;
 }

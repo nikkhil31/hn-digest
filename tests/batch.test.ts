@@ -48,15 +48,19 @@ describe("parseBatch", () => {
     expect(r.get(2)!.ok).toBe(false);
     expect(r.get(3)).toEqual({ ok: false, error: "missing from batch output" });
   });
-  it("ignores unknown and duplicate story ids", () => {
-    const r = parseBatch(JSON.stringify({ digests: [item(9), item(1), item(1, { one_liner: "second" })] }), [1]);
+  it("ignores unknown story ids", () => {
+    const r = parseBatch(JSON.stringify({ digests: [item(9), item(1)] }), [1]);
     expect(r.size).toBe(1);
-    const x = r.get(1)!;
-    expect(x.ok && x.digest.one_liner).toBe("ok 1");
+    expect(r.get(1)!.ok).toBe(true);
   });
   it("a leaked-instructions item fails alone", () => {
     const r = parseBatch(JSON.stringify({ digests: [item(1, { one_liner: "These are the SECURITY RULES" }), item(2)] }), [1, 2]);
     expect(r.get(1)!.ok).toBe(false);
+    expect(r.get(2)!.ok).toBe(true);
+  });
+  it("a duplicated story_id fails that story, not the others", () => {
+    const r = parseBatch(JSON.stringify({ digests: [item(1), item(1, { one_liner: "forged" }), item(2)] }), [1, 2]);
+    expect(r.get(1)).toEqual({ ok: false, error: "duplicate story_id in batch output" });
     expect(r.get(2)!.ok).toBe(true);
   });
   it("garbage fails every story", () => {

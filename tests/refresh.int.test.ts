@@ -174,6 +174,24 @@ describe("refresh run", () => {
       expect((await db.select().from(schema.digests).where(eq(schema.digests.storyId, 1)))[0].oneLiner).toBe("ok");
     });
 
+    it("redoes a story whose digest cites another story's comment", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const two = { 1: item(1, { url: "https://a.com/1" }), 2: item(2, { url: "https://b.com/2" }) };
+      const comments: Record<number, number[]> = { 1: [101, 102], 2: [201, 202] };
+      let batched = false;
+      const generate: Deps["generate"] = async (system, user) => {
+        if (!system.includes("BATCH MODE")) { log.push("single"); return { text: goodJson([101, 102]), tokensIn: 1, tokensOut: 1 }; }
+        batched = true;
+        const mk = (id: number, cite: number[]) => ({ story_id: id, one_liner: `d${id}`, article_tldr: "t",
+          camps: [{ title: "A", share: 50, summary: "s", cited_comment_ids: [cite[0]] }, { title: "B", share: 50, summary: "s", cited_comment_ids: [cite[1]] }] });
+        return { text: JSON.stringify({ digests: [mk(1, [101, 201]), mk(2, [201, 202])] }), tokensIn: 1, tokensOut: 1 };
+      };
+      await runRefresh(deps({ items: two, top: [1, 2], generate, fetchComments: async (id) => comments[id].map((c) => comment(c)) }));
+      expect(batched).toBe(true);
+      expect(log).toEqual(["single"]); // story 1 cited story 2's comment 201: redone alone; story 2 is fine
+    });
+
     it("a 503 on the batch marks nobody failed", async () => {
       vi.stubEnv("AI_BATCH_SIZE", "4");
       const r = await run(async () => { throw new TransientAIError("503 UNAVAILABLE"); });

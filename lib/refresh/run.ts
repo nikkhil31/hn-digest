@@ -29,6 +29,8 @@ export type RunSummary = {
 const PRIORITY: Feed[] = ["top", "best", "new"];
 /** Stop AI work for the run after this many temporary Gemini outages (503/UNAVAILABLE). Retrying an overloaded model only burns quota. */
 export const MAX_TRANSIENT_PER_RUN = 2;
+/** A batched call needs this much time left in the run to finish (it writes several digests). */
+const BATCH_NEED_MS = 30_000;
 /** How long to wait after a per-minute 429 that gave no retry delay. */
 export const DEFAULT_RETRY_DELAY_MS = 20_000;
 /** Longest wait we accept after a per-minute 429 inside one run. */
@@ -84,12 +86,12 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
    * Claim the next call slot from the database (shared by every trigger) and wait for it. Counts the call.
    * Throws PausedError if the slot is past the run deadline.
    */
-  const takeCallSlot = async (feed: Feed, signal: AbortSignal, estTokens = 0) => {
+  const takeCallSlot = async (feed: Feed, signal: AbortSignal, estTokens = 0, needMs = CALL_TIMEOUT_MS) => {
     const slot = await q.reserveCallSlot(deps.now(), Math.max(CALL_GAP_MS * gapMultiplier, tokenGapMs(estTokens)));
     const wait = slot.getTime() - deps.now().getTime();
     // A call needs room to finish: the story timeout ends at deadline + 6s, so a slot later than that minus the
     // call timeout would leave too little time and turn into a counted failure that is the clock's fault, not the story's.
-    if (slot.getTime() > deadline + 6_000 - CALL_TIMEOUT_MS) throw new PausedError("deadline");
+    if (slot.getTime() > deadline + 6_000 - needMs) throw new PausedError("deadline");
     if (wait > 0) await sleepFor(wait, signal);
     record(usage, feed);
     const s = spent();
@@ -251,25 +253,22 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
       }
     };
 
-    /** Several stories, one call. A story whose digest is missing or invalid is redone alone; a failed call marks nobody as failed. */
+    /**
+     * Several stories, one call. A story whose digest is missing or invalid is redone alone; a failed call marks nobody
+     * as failed. The call is charged to the first story's feed, so a mixed group can take another feed a little past its soft limit.
+     */
     const digestBatch = async (batch: Prepared[]) => {
       const redo: Prepared[] = [];
-      for (let rateTry = 0; rateTry < 2; rateTry++) {
+      let out: Awaited<ReturnType<typeof makeBatchDigest>> | null = null;
+      for (let rateTry = 0; rateTry < 2 && !out; rateTry++) {
         const ctl = new AbortController();
         try {
-          await takeCallSlot(batch[0].feed, ctl.signal, batch.reduce((n, p) => n + p.tokens, 0));
+          await takeCallSlot(batch[0].feed, ctl.signal, batch.reduce((n, p) => n + p.tokens, 0), BATCH_NEED_MS);
           log(`batch of ${batch.length} start: ${batch.map((p) => p.item.id).join(",")}`);
-          const out = await withTimeout(makeBatchDigest(
+          out = await withTimeout(makeBatchDigest(
             batch.map((p) => ({ id: p.item.id, title: p.item.title!, domain: p.domain, articleText: p.articleText, comments: p.picked, commentCount: p.commentCount })),
             deps.generate, { signal: ctl.signal },
           ), Math.min(45_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "batch digest", ctl);
-          for (const p of batch) {
-            const r = out.results.get(p.item.id)!;
-            if (r.ok) await saveOne(p, r.digest, Math.round(out.tokensIn / batch.length), Math.round(out.tokensOut / batch.length));
-            else { log(`story ${p.item.id} not usable from batch (${r.error.slice(0, 120)}), redoing alone`); redo.push(p); }
-          }
-          log(`batch done: ${batch.length - redo.length}/${batch.length} saved`);
-          break;
         } catch (e) {
           if (e instanceof PausedError) { paused = e.reason; return; }
           if (e instanceof RateLimitError) { if ((await onRateLimit(e, rateTry)) === "retry") continue; return; }
@@ -284,6 +283,19 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
           redo.push(...batch);
           break;
         }
+      }
+      if (out) {
+        // saving is outside the call's try/catch: a database error here must not redo stories that were already saved
+        for (const p of batch) {
+          const r = out.results.get(p.item.id)!;
+          if (!r.ok) { log(`story ${p.item.id} not usable from batch (${r.error.slice(0, 120)}), redoing alone`); redo.push(p); continue; }
+          try { await saveOne(p, r.digest, Math.round(out.tokensIn / batch.length), Math.round(out.tokensOut / batch.length)); }
+          catch (e) {
+            errors.push(`story ${p.item.id}: ${msg(e)}`);
+            try { await q.markFailed(p.item.id, p.ex?.failCount ?? 0, p.commentCount); } catch { /* keep going */ }
+          }
+        }
+        log(`batch done: ${batch.length - redo.length}/${batch.length} usable`);
       }
       for (const p of redo) { if (stop()) return; await digestSingle(p); }
     };
@@ -300,7 +312,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
         if (canSpend(governingFeed(c.feeds)!, usage)) window.push(c);
       }
       const prepared = (await mapLimit(window, 4, prepare)).filter((x): x is Prepared => !!x);
-      const groups = planBatches(prepared.map((p) => ({ ...p, id: p.item.id })), batchLimits());
+      const groups = planBatches(prepared.map((p) => ({ ...p, id: p.item.id })), limits);
       for (const g of groups) {
         if (stop()) break;
         if (!canSpend(g[0].feed, usage)) continue;
