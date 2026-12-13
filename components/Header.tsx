@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Feed } from "@/lib/hn/firebase";
+import { ThemeToggle } from "./ThemeToggle";
 import { minutesSince } from "@/lib/format";
 
 const TABS: { feed: Feed; href: string; label: string }[] = [
@@ -26,6 +27,7 @@ export function Header({ active, lastRun }: { active?: Feed; lastRun?: Date | nu
             {mins === null ? "Not refreshed yet" : mins < 60 ? `Updated ${Math.max(mins, 1)} min ago` : `Last updated ${Math.round(mins / 60)}h ago`}
           </p>
         )}
+        <ThemeToggle />
       </div>
     </header>
   );
