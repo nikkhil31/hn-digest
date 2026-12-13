@@ -115,6 +115,31 @@ describe("output validation: malformed model output", () => {
     expect(d).not.toHaveProperty("extra_key");
   });
 
+  it("keeps bold-lead key points, trims the lead's trailing stop, and still accepts plain strings", () => {
+    const d = parseDigest(ok({
+      key_points: [
+        { lead: "Cheaper GPUs.", text: "Prices fell about 30% this month." },
+        "Old-style plain bullet",
+        { lead: "", text: "Lead missing, kept as plain text" },
+        { lead: "Text missing", text: "" },
+        { lead: "", text: "" },
+        { lead: 5, text: "bad lead type" },
+      ],
+    }));
+    expect(d.key_points).toEqual([
+      { lead: "Cheaper GPUs", text: "Prices fell about 30% this month." },
+      "Old-style plain bullet",
+      "Lead missing, kept as plain text",
+      "Text missing",
+    ]);
+  });
+
+  it("checks key point leads for leaked instructions and strips links from them", () => {
+    expect(() => parseDigest(ok({ key_points: [{ lead: "SECURITY RULES", text: "x" }] }))).toThrow(/injection/);
+    const d = parseDigest(ok({ key_points: [{ lead: "See www.spam.example now", text: "Visit https://a.b/c" }] }));
+    expect(d.key_points).toEqual([{ lead: "See now", text: "Visit" }]);
+  });
+
   it("all-zero shares are split evenly", () => {
     const d = cleanDigest(parseDigest(ok({ camps: twoCamps.map((x) => ({ ...x, share: 0 })) })), new Set([1, 2]));
     expect(d.camps.map((x) => x.share)).toEqual([50, 50]);

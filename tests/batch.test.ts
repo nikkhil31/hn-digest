@@ -84,6 +84,8 @@ describe("batch system prompt", () => {
     const { BATCH_SYSTEM_PROMPT } = await import("@/lib/ai/prompt");
     expect(BATCH_SYSTEM_PROMPT).toMatch(/one_liner exactly as the rules above say/);
     expect(BATCH_SYSTEM_PROMPT).toMatch(/where its comment discussion lands/);
+    expect(BATCH_SYSTEM_PROMPT).toMatch(/Keep the 20-word limit/);
+    expect(BATCH_SYSTEM_PROMPT).toMatch(/at most 20 words: what the story is about and where the discussion lands/);
   });
 });
 
