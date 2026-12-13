@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { planBatches, namesOtherStory, estimateTokens, batchLimits, type BatchLimits } from "@/lib/ai/batch";
 import { parseBatch } from "@/lib/ai/schema";
 import { buildBatchPrompt } from "@/lib/ai/prompt";
@@ -7,11 +7,11 @@ const L: BatchLimits = { maxStories: 4, maxTokens: 30_000, soloTokens: 12_000 };
 const s = (id: number, tokens = 5_000, domain: string | null = `d${id}.com`) => ({ id, tokens, domain, feed: "top" as const });
 
 describe("batchLimits", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   it("defaults to 3 stories per call and can be turned off with AI_BATCH_SIZE=1", () => {
     expect(batchLimits()).toEqual({ maxStories: 3, maxTokens: 30_000, soloTokens: 12_000 });
     vi.stubEnv("AI_BATCH_SIZE", "1");
     expect(batchLimits().maxStories).toBe(1);
-    vi.unstubAllEnvs();
   });
 });
 
