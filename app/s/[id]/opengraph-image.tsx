@@ -1,17 +1,19 @@
 import { ImageResponse } from "next/og";
-import { storyPage } from "@/lib/db/queries";
+import { storyCard } from "@/lib/db/queries";
 import { SITE_NAME } from "@/lib/site";
 
 export const alt = "HN Digest story card";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const revalidate = 3600;
+export const dynamicParams = true;
+export async function generateStaticParams() { return []; }
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
-  const d = Number.isInteger(id) && id > 0 ? await storyPage(id).catch(() => null) : null;
-  const title = d?.story.title ?? SITE_NAME;
-  const line = d?.digest?.oneLiner ?? "";
+  const d = Number.isInteger(id) && id > 0 ? await storyCard(id).catch(() => null) : null;
+  const title = d?.title ?? SITE_NAME;
+  const line = d?.oneLiner ?? "";
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 70, background: "#fafaf7", color: "#111" }}>

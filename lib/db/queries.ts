@@ -132,6 +132,13 @@ export async function activityFor(ids: number[]) {
   return out;
 }
 
+/** Title and one-liner only, for social cards (no comment loading). */
+export async function storyCard(id: number) {
+  const [r] = await db().select({ title: stories.title, oneLiner: digests.oneLiner })
+    .from(stories).leftJoin(digests, eq(digests.storyId, stories.hnId)).where(eq(stories.hnId, id)).limit(1);
+  return r ?? null;
+}
+
 /** Stories that have a real digest (same test as the story page: a non-empty one-liner). Only these are worth indexing: the rest are a title and a comment tree. */
 export async function digestedStories(limit = 45000) {
   return db().select({
