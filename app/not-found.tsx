@@ -7,7 +7,7 @@ export default function NotFound() {
       <Header />
       <main id="main" className="wrap" style={{ padding: "48px 32px" }}>
         <h1 className="disp">Story not found</h1>
-        <p className="muted">That story is not in our list. It may be older than 7 days or not yet fetched.</p>
+        <p className="muted">That story is not in our list. It may not have been fetched yet, or it never made the front page.</p>
         <Link className="ghost" href="/">Back to the front page</Link>
       </main>
     </>
