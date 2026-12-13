@@ -4,11 +4,11 @@ A short tour for contributors. The code is small; start with `lib/refresh/run.ts
 
 ## Request paths
 - **Visitors** read statically generated pages (`/`, `/new`, `/best`, `/s/[id]`, `/about`). Pages revalidate every 5 minutes and are also revalidated at the end of each refresh. Visitors never trigger HN, article or AI calls.
-- **`/api/refresh`** (GET or POST, `Authorization: Bearer $REFRESH_SECRET`) runs one refresh. Called every 30 minutes by `.github/workflows/refresh.yml`. Returns 401 without the secret, 409 if another run is in progress, 500 if the secret is shorter than 32 characters or `GEMINI_API_KEY` is missing.
+- **`/api/refresh`** (GET or POST, `Authorization: Bearer $REFRESH_SECRET`) starts one refresh. Called every 30 minutes by `.github/workflows/refresh.yml`. Returns 202 `{"status":"started"}` at once and runs the refresh in `after()` (up to 300 seconds), 401 without the secret, 409 if another run is in progress, 500 if the secret is shorter than 32 characters or `GEMINI_API_KEY` is missing.
 - **`/api/health`** returns the last good run and today's AI call count. Cached at the CDN for 60 seconds.
 
 ## One refresh (`lib/refresh/run.ts`)
-1. Take the one-run lock (a row in `refresh_runs`; a unique index allows only one active run, and stale runs expire after 3 minutes).
+1. Take the one-run lock (a row in `refresh_runs`; a unique index allows only one active run, and stale runs expire after 6 minutes, longer than the route's 300-second limit).
 2. Fetch the top 30 ids of each feed from the HN Firebase API (`lib/hn/firebase.ts`), upsert stories, replace `feed_ranks`.
 3. Pick stories that need a digest (`lib/refresh/rules.ts`). The governing feed is Top, then Best, then New:
    - no digest yet: digest it (New needs at least 5 comments);
