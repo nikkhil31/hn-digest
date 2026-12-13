@@ -62,7 +62,7 @@ Things to know:
 | --- | --- |
 | Daily AI call cap (default 450, counted per Pacific day like Google does) | `AI_DAILY_CAP` env var |
 | Requests per minute (default 10; Google allows 15 on the free tier) | `AI_RPM` env var |
-| Stories per Gemini call (default 1 = off; plan recommends 4 after the quality check), token caps | `AI_BATCH_SIZE`, `AI_BATCH_MAX_TOKENS` (30000), `AI_BATCH_SOLO_TOKENS` (12000), `AI_TPM` (200000) |
+| Stories per Gemini call (default 3; 1 turns batching off), token caps | `AI_BATCH_SIZE`, `AI_BATCH_MAX_TOKENS` (30000), `AI_BATCH_SOLO_TOKENS` (12000), `AI_TPM` (200000) |
 | Per-feed daily limits | `SOFT_LIMITS` in `lib/ai/budget.ts` |
 | When a digest is re-run | `lib/refresh/rules.ts` |
 | Comments sent to the model | `MAX_COMMENTS`, `MAX_DEPTH`, `MAX_CHARS` in `lib/ai/select.ts` |

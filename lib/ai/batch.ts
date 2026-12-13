@@ -8,12 +8,13 @@ function envInt(name: string, fallback: number): number {
 }
 
 /**
- * Batching limits. AI_BATCH_SIZE=1 turns batching off. Defaults follow docs/rate-limit-plan.md 3.8:
- * up to 4 stories or 30K input tokens per call, and a story over ~12K tokens always goes alone.
+ * Batching limits. AI_BATCH_SIZE=1 turns batching off. Default 3 stories per call: the quality check showed batches of 3
+ * match one-story-per-call digests, while batches of 4 were thinner. At most 30K input tokens per call, and a story over
+ * ~12K tokens always goes alone.
  */
 export function batchLimits(): BatchLimits {
   return {
-    maxStories: envInt("AI_BATCH_SIZE", 1),
+    maxStories: envInt("AI_BATCH_SIZE", 3),
     maxTokens: envInt("AI_BATCH_MAX_TOKENS", 30_000),
     soloTokens: envInt("AI_BATCH_SOLO_TOKENS", 12_000),
   };

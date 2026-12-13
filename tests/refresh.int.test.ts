@@ -20,6 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 let db: ReturnType<typeof drizzle<typeof schema>>;
 
 beforeEach(async () => {
+  vi.stubEnv("AI_BATCH_SIZE", "1"); // batching tests turn it on themselves
   const pg = new PGlite();
   db = drizzle(pg, { schema });
   for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql")).sort()) {
