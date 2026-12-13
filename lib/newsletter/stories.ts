@@ -5,7 +5,7 @@ import { ISSUE_STORIES } from "./config";
 
 export type IssueStory = {
   id: number; title: string; domain: string | null; points: number; commentCount: number;
-  oneLiner: string; keyPoints: string[]; split: { title: string; share: number; summary: string } | null;
+  oneLiner: string; keyPoints: KeyPoint[]; split: { title: string; share: number; summary: string } | null;
 };
 
 export function keyPointText(k: KeyPoint): string {
@@ -19,7 +19,7 @@ export function toIssueStory({ story, digest }: Row): IssueStory {
   return {
     id: story.hnId, title: story.title, domain: story.domain, points: story.points, commentCount: story.commentCount,
     oneLiner: digest.oneLiner ?? "",
-    keyPoints: (digest.keyPoints ?? []).slice(0, 3).map(keyPointText),
+    keyPoints: (digest.keyPoints ?? []).slice(0, 3),
     split: biggest ? { title: biggest.title, share: biggest.share, summary: biggest.summary } : null,
   };
 }

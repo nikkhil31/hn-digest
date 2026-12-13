@@ -37,7 +37,7 @@ export const removeFromSegment = (contactId: string, segmentId: string) => call(
 export const deleteContact = (idOrEmail: string) => call("DELETE", `/contacts/${encodeURIComponent(idOrEmail)}`);
 export const setUnsubscribed = (contactId: string, unsubscribed: boolean) => call("PATCH", `/contacts/${contactId}`, { unsubscribed });
 
-export async function sendMail(m: { from: string; to: string; subject: string; html: string; text: string }) {
+export async function sendMail(m: { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> }) {
   return call<{ id: string }>("POST", "/emails", m);
 }
 

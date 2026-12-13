@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
+import { KeyPoints } from "@/components/KeyPoints";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { weekRange } from "@/lib/newsletter/render";
 import { sentWeeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
@@ -47,7 +48,7 @@ export default async function WeeklyPage({ params }: { params: Promise<{ date: s
               <Link className="tl disp" href={storyPath(s.id)} style={{ fontSize: 20, fontWeight: 600 }}>{s.title}</Link>
               <p className="meta mono" style={{ margin: "4px 0" }}>{s.points} points · {s.commentCount} comments{s.domain ? ` · ${s.domain}` : ""}</p>
               <p className="ai-text" style={{ margin: "6px 0 0" }}>{s.oneLiner}</p>
-              {s.keyPoints.length > 0 && <ul>{s.keyPoints.map((k, i) => <li key={i}>{k}</li>)}</ul>}
+              {s.keyPoints.length > 0 && <div style={{ marginTop: 10 }}><KeyPoints points={s.keyPoints} /></div>}
               {s.split && <p className="muted" style={{ margin: "6px 0 0" }}>Biggest camp ({Math.round(s.split.share)}%): {s.split.title}. {s.split.summary}</p>}
             </li>
           ))}
