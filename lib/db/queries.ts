@@ -40,7 +40,7 @@ export async function saveComments(rows: (typeof comments.$inferInsert)[]) {
 
 export async function saveDigest(row: typeof digests.$inferInsert) {
   const { storyId, ...rest } = row;
-  await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: { ...rest, createdAt: sql`now()` } });
+  await db().insert(digests).values(row).onConflictDoUpdate({ target: digests.storyId, set: row.status === "failed" ? { ...rest } : { ...rest, createdAt: sql`now()` } });
 }
 
 /** Record a failure. The comment count is stored so that, once retries are used up, the next attempt waits for real growth. */
@@ -136,4 +136,22 @@ export async function activityFor(ids: number[]) {
   for (const r of rows) (by.get(r.s) ?? by.set(r.s, []).get(r.s)!).push({ t: r.t.getTime(), d: r.d });
   for (const [id, cs] of by) { const a = shapeOf(cs); if (a) out.set(id, a); }
   return out;
+}
+
+/** Title and one-liner only, for social cards (no comment loading). */
+export async function storyCard(id: number) {
+  const [r] = await db().select({ title: stories.title, oneLiner: digests.oneLiner })
+    .from(stories).leftJoin(digests, eq(digests.storyId, stories.hnId)).where(eq(stories.hnId, id)).limit(1);
+  return r ?? null;
+}
+
+/** Stories that have a real digest (same test as the story page: a non-empty one-liner). Only these are worth indexing: the rest are a title and a comment tree. */
+export async function digestedStories(limit = 45000) {
+  return db().select({
+    id: stories.hnId, title: stories.title, url: stories.url, createdAt: stories.createdAt,
+    lastSeenAt: stories.lastSeenAt, oneLiner: digests.oneLiner, digestAt: digests.createdAt,
+  })
+    .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
+    .where(sql`${digests.oneLiner} is not null`)
+    .orderBy(desc(digests.createdAt)).limit(limit);
 }

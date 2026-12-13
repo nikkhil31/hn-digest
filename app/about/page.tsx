@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 
-export const metadata: Metadata = { title: "How digests are made" };
+export const metadata: Metadata = {
+  title: "How digests are made",
+  description: "How HN Digest builds its AI digests: what the model reads, which model is used, and where it can be wrong.",
+  alternates: { canonical: "/about" },
+  openGraph: { type: "website", siteName: "HN Digest", url: "/about", title: "How digests are made · HN Digest", description: "How HN Digest builds its AI digests: what the model reads, which model is used, and where it can be wrong." },
+  twitter: { card: "summary_large_image", title: "How digests are made · HN Digest" },
+};
 
 export default function About() {
   return (

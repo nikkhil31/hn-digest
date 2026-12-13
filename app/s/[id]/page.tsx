@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { ThreadShape } from "@/components/ThreadShape";
 import { Provenance } from "@/components/Provenance";
+import { httpUrl, jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
 export const revalidate = 300;
@@ -15,12 +16,24 @@ export async function generateStaticParams() { return []; }
 async function load(raw: string) {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) return null;
-  try { return await storyPage(id); } catch { return null; }
+  // A database error must surface as a 5xx, not a cacheable 404 that deindexes the story.
+  return storyPage(id);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const d = await load((await params).id);
-  return { title: d?.story.title ?? "Story not found", description: d?.digest?.oneLiner ?? undefined };
+  if (!d) return { title: "Story not found", robots: { index: false, follow: false } };
+  const desc = d.digest?.oneLiner ?? undefined;
+  const path = storyPath(d.story.hnId);
+  return {
+    title: d.story.title,
+    description: desc,
+    alternates: { canonical: path },
+    // A story with no digest is only a title and a comment tree: keep it out of the index.
+    robots: desc ? undefined : { index: false, follow: true },
+    openGraph: { type: "article", url: path, title: d.story.title, description: desc, siteName: SITE_NAME },
+    twitter: { card: "summary_large_image", title: d.story.title, description: desc },
+  };
 }
 
 export default async function StoryPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,8 +49,27 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
   const hasDigest = !!digest?.oneLiner;
   const shape = shapeOf(comments.map((c) => ({ t: c.createdAt.getTime(), d: c.depth })));
+  const ld = hasDigest ? {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: story.title.slice(0, 110),
+    description: digest!.oneLiner,
+    url: `${siteUrl()}${storyPath(story.hnId)}`,
+    mainEntityOfPage: `${siteUrl()}${storyPath(story.hnId)}`,
+    image: `${siteUrl()}${storyPath(story.hnId)}/opengraph-image`,
+    datePublished: story.createdAt.toISOString(),
+    dateModified: digest!.createdAt.toISOString(),
+    inLanguage: "en",
+    author: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
+    // Be explicit that the text is machine-written and based on someone else's work.
+    creditText: "AI-generated digest of a Hacker News story and its discussion. Verify against the source.",
+    isBasedOn: httpUrl(story.url) ?? hnUrl,
+    citation: hnUrl,
+  } : null;
   return (
     <>
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />}
       <Header lastRun={run?.finishedAt ?? null} />
       <main id="main" className="wrap" style={{ paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ margin: 0, fontSize: 30, lineHeight: 1.2, letterSpacing: "-.02em" }}>{story.title}</h1>
@@ -47,7 +79,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           {story.domain && <span>{story.domain}</span>}
           <span>{age(story.createdAt)} ago</span>
           <a className="u" href={hnUrl} rel="noopener noreferrer">Discuss on HN ↗</a>
-          {story.url && <a className="u" href={story.url} rel="noopener noreferrer nofollow">Read article ↗</a>}
+          {httpUrl(story.url) && <a className="u" href={httpUrl(story.url)} rel="noopener noreferrer nofollow">Read article ↗</a>}
         </p>
 
         {!hasDigest && (
