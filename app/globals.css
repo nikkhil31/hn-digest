@@ -58,3 +58,16 @@ footer.site{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--
   .wrap{padding:0 16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.theme-toggle:hover{color:var(--ink);background:var(--surface2)}
+.theme-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.theme-toggle .i-moon{display:none}
+:root[data-theme=dark] .theme-toggle .i-sun{display:none}
+:root[data-theme=dark] .theme-toggle .i-moon{display:block}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]) .theme-toggle .i-sun{display:none}
+  :root:not([data-theme=light]) .theme-toggle .i-moon{display:block}
+}
+.theme-toggle{margin-left:auto}.fresh+.theme-toggle{margin-left:0}
+@media (max-width:640px){header.top .wrap{column-gap:8px}.tab{padding:0 8px}}

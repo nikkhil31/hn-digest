@@ -14,9 +14,15 @@ export const metadata: Metadata = {
   description: "Hacker News stories with an AI digest of the article and where the comments split.",
 };
 
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} ${mono.variable} ${serif.variable}`}>
+    <html lang="en" className={`${inter.variable} ${interTight.variable} ${mono.variable} ${serif.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Applies a saved theme before first paint so there is no flash of the wrong one. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a href="#main" className="sr-skip" style={{ position: "absolute", left: -9999 }}>Skip to content</a>
         {children}

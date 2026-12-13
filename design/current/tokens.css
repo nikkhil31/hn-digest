@@ -34,9 +34,9 @@
   --font-ai: 'Source Serif 4', Georgia, 'Times New Roman', serif;  /* AI-written prose */
 }
 
-/* dark follows the visitor's system setting */
+/* dark follows the visitor's system setting unless they chose a theme (data-theme on <html>) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0B1013;
     --surface: #11181C;
     --surface2: #19232A;
@@ -60,3 +60,28 @@
     --focus: #7DD6B2;
   }
 }
+:root[data-theme="dark"] {
+    --bg: #0B1013;
+    --surface: #11181C;
+    --surface2: #19232A;
+    --ink: #E6EDEA;
+    --muted: #9DABB1;
+    --line: #243038;
+    --border: #687980;
+    --ai: #7DD6B2;
+    --ai-fill: #5CC9A0;
+    --on-ai: #0B1013;
+    --ai-soft: #13201C;
+    --ai-line: #24453A;
+    --ai-bar: #5CC9A0;
+    --fresh: #4FD1B5;
+    --spark: #62737B;
+    --camp-a: #6B93EF; --on-camp-a: #0B1013;
+    --camp-b: #C8B5F2; --on-camp-b: #0B1013;
+    --camp-c: #D848A8; --on-camp-c: #0B1013;
+    --camp-d: #FAD281; --on-camp-d: #0B1013;
+    --warn: #FF8A7A;
+    --focus: #7DD6B2;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
