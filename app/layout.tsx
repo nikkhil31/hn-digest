@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="wrap">
           <footer className="site">
             <p style={{ margin: 0, marginRight: "auto", maxWidth: 720 }}>
-              Digests are machine-written from the article and the comments, and can be wrong. Check the source. Not affiliated with Hacker News or Y Combinator.
+              Digests are machine-written from the article and the comments, and can be wrong. Check the source. An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
             </p>
             <Link className="u" href="/about" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>How digests are made</Link>
           </footer>

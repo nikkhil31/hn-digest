@@ -4,7 +4,7 @@ Hacker News, with an AI digest of every story: what the article says, and where 
 
 HN Digest lists the Top, New and Best stories in Hacker News order. Each story page shows a short summary of the article, the "camps" the discussion falls into (with links to the comments they cite), the main disagreements, and the full comment thread. Light and dark mode follow your system. No accounts, no cookies, no analytics.
 
-Not affiliated with Hacker News or Y Combinator.
+Live at [hndigest.app](https://hndigest.app). An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
 
 ## How it works
 - A GitHub Actions workflow calls a protected `/api/refresh` route every 30 minutes.
