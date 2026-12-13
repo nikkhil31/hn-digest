@@ -31,8 +31,13 @@ export async function sendIssue(
   deps: { send: typeof resend.sendBroadcast; stories?: (since: Date) => Promise<IssueStory[]>; segment?: string } = { send: resend.sendBroadcast },
 ): Promise<IssueResult> {
   const date = isoDate(now);
+  const segment = deps.segment ?? segmentId(kind);
+  const secret = newsletterSecret();
+  // Before Resend is set up, a cron hit does nothing: no claim row, no error.
+  if (!segment || !secret || !process.env.RESEND_API_KEY) return { status: "skipped", reason: "newsletter not set up" };
   const id = await claimIssue(kind, date);
   if (id === null) return { status: "duplicate" };
+  let sent = false;
   try {
     const items = await (deps.stories ?? ((s) => topStories(s, ISSUE_STORIES)))(windowStart(kind, now));
     if (kind === "daily" && items.length < MIN_DAILY_STORIES) {
@@ -43,20 +48,23 @@ export async function sendIssue(
       await close(id, { status: "skipped", note: "no stories with a ready digest" });
       return { status: "skipped", reason: "no stories with a ready digest", stories: 0 };
     }
-    const segment = deps.segment ?? segmentId(kind);
-    const secret = newsletterSecret();
-    if (!segment || !secret) throw new Error(`segment for ${kind} or NEWSLETTER_SECRET not set`);
     const site = siteUrl();
     // A broadcast has one body for the whole segment, so the footer link cannot carry a per-reader token. It opens the signup page
     // with the other frequency preselected; signing up again with the same address switches it. Signed links are in the welcome mail.
     const { html, text } = renderIssue(kind, date, items, { site, switchUrl: `${site}/subscribe?switch=${kind === "daily" ? "weekly" : "daily"}` });
     const r = await deps.send({ segmentId: segment, from: FROM, subject: subjectFor(kind, date, items[0].title), html, text, name: `${kind} ${date}` });
+    sent = true;
     await close(id, { status: "sent", resendBroadcastId: r.id, storyIds: items.map((s) => s.id), sentAt: new Date() });
     return { status: "sent", stories: items.length };
   } catch (e) {
+    console.error("[newsletter] send failed", e);
+    if (sent) {
+      // the broadcast went out but recording it failed: keep the claim so a retry cannot send it twice
+      await close(id, { status: "sent", note: "sent, but recording the broadcast failed" }).catch(() => {});
+      return { status: "sent", reason: "recorded without broadcast id" };
+    }
     // free the claim so a retry can send; nothing was sent if the broadcast call failed
     await db().delete(newsletterIssues).where(and(eq(newsletterIssues.id, id), eq(newsletterIssues.status, "claimed")));
-    console.error("[newsletter] send failed", e);
     return { status: "failed", reason: e instanceof Error ? e.message : String(e) };
   }
 }

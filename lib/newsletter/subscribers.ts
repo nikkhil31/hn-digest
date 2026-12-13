@@ -42,6 +42,8 @@ export async function subscribe(email: string, freq: Frequency, source: string |
     await resend.addToSegment(contactId, seg(freq));
   } else {
     contactId = await resend.addContact(email, seg(freq));
+    // an unsubscribed reader keeps their old segment in Resend; coming back on the other frequency must leave it
+    if (existing && existing.frequency !== freq) await resend.removeFromSegment(contactId, seg(existing.frequency)).catch(() => {});
   }
   const now = new Date();
   await db().insert(subscribers).values({ email, frequency: freq, status: "active", resendContactId: contactId, source, updatedAt: now })

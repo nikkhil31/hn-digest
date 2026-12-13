@@ -29,6 +29,7 @@ beforeEach(async () => {
   process.env.NEWSLETTER_SECRET = "n".repeat(40);
   process.env.RESEND_SEGMENT_DAILY = "seg-daily";
   process.env.RESEND_SEGMENT_WEEKLY = "seg-weekly";
+  process.env.RESEND_API_KEY = "re_test";
   const pg = new PGlite();
   db = drizzle(pg, { schema });
   for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql")).sort()) {
@@ -69,6 +70,15 @@ describe("signup", () => {
     vi.mocked(resend.sendMail).mockRejectedValueOnce(new Error("boom"));
     expect((await subscribe("a@b.com", "daily", null)).welcomed).toBe(false);
     expect((await findSubscriber("a@b.com"))!.status).toBe("active");
+  });
+  it("coming back on the other frequency after unsubscribing leaves the old segment", async () => {
+    await subscribe("a@b.com", "daily", null);
+    await unsubscribe("a@b.com");
+    vi.clearAllMocks();
+    await subscribe("a@b.com", "weekly", null);
+    expect(resend.addContact).toHaveBeenCalledWith("a@b.com", "seg-weekly");
+    expect(resend.removeFromSegment).toHaveBeenCalledWith("contact-1", "seg-daily");
+    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
   });
   it("bounced addresses are not re-added", async () => {
     await subscribe("a@b.com", "daily", null);
@@ -150,6 +160,26 @@ describe("issues", () => {
     vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(new Error("resend down"));
     expect((await sendIssue("daily", NOW)).status).toBe("failed");
     expect((await sendIssue("daily", NOW)).status).toBe("sent");
+  });
+  it("before Resend is set up, a trigger does nothing and claims nothing", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    delete process.env.RESEND_API_KEY;
+    expect(await sendIssue("daily", NOW)).toEqual({ status: "skipped", reason: "newsletter not set up" });
+    expect(await db.select().from(schema.newsletterIssues)).toHaveLength(0);
+  });
+  it("keeps the claim when the broadcast went out but recording it failed", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    const update = db.update.bind(db);
+    let first = true;
+    const spy = vi.spyOn(db, "update").mockImplementation(((t: never) => {
+      if (first) { first = false; throw new Error("db blip"); }
+      return update(t);
+    }) as never);
+    expect((await sendIssue("daily", NOW)).status).toBe("sent");
+    spy.mockRestore();
+    expect((await db.select().from(schema.newsletterIssues))[0].note).toMatch(/recording the broadcast failed/);
+    expect((await sendIssue("daily", NOW)).status).toBe("duplicate");
+    expect(resend.sendBroadcast).toHaveBeenCalledOnce();
   });
   it("weekly issues are stored for the archive page", async () => {
     await story(1, 100, 10); await story(2, 5, 20);

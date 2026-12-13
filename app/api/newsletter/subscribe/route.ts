@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { firstIssueText, newsletterSecret } from "@/lib/newsletter/config";
+import { firstIssueText, newsletterSecret, segmentId } from "@/lib/newsletter/config";
 import { clientIp, honeypotTripped, turnstileOk, underRateLimit } from "@/lib/newsletter/guards";
 import { subscribe } from "@/lib/newsletter/subscribers";
 import { hasMx, normalizeEmail, parseFrequency } from "@/lib/newsletter/validate";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   // A filled honeypot gets the normal success answer, so bots learn nothing.
   if (honeypotTripped(body.website)) return NextResponse.json({ ok: true, message: "Check your inbox for a welcome mail." });
   if (!email || !freq) return NextResponse.json({ error: "Please enter a valid email address and pick daily or weekly." }, { status: 400 });
-  if (!newsletterSecret() || !process.env.RESEND_API_KEY) return NextResponse.json({ error: "The newsletter is not set up yet." }, { status: 503 });
+  if (!newsletterSecret() || !process.env.RESEND_API_KEY || !segmentId("daily") || !segmentId("weekly")) return NextResponse.json({ error: "The newsletter is not set up yet." }, { status: 503 });
   const ip = clientIp(req);
   if (!(await turnstileOk(body.turnstile, ip))) return NextResponse.json({ error: "The bot check failed. Reload the page and try again." }, { status: 400 });
   if (!(await underRateLimit(ip))) return NextResponse.json({ error: "Too many signups from your network. Try again later." }, { status: 429 });
