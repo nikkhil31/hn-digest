@@ -1,6 +1,6 @@
 @import "../design/current/tokens.css";
 /* Fonts come from next/font (app/layout.tsx); these override the family names in tokens.css. */
-:root{--font-ui:var(--font-inter),system-ui,-apple-system,'Segoe UI',sans-serif;--font-display:var(--font-inter-tight),var(--font-inter),system-ui,sans-serif;--font-mono:var(--font-jetbrains-mono),ui-monospace,Menlo,monospace}
+:root{--font-ui:var(--font-inter),system-ui,-apple-system,'Segoe UI',sans-serif;--font-display:var(--font-inter-tight),var(--font-inter),system-ui,sans-serif;--font-mono:var(--font-jetbrains-mono),ui-monospace,Menlo,monospace;--font-ai:var(--font-source-serif),Georgia,'Times New Roman',serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 a{color:inherit}
@@ -18,7 +18,8 @@ nav.tabs{display:flex;gap:2px;overflow-x:auto}
 .tab:hover{color:var(--ink);background:var(--surface2)}.tab[aria-current=page]{color:var(--ink);background:var(--surface2);font-weight:600}
 .fresh{margin:0 0 0 auto;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--fresh)}.dot.stale{background:var(--warn)}
-.ailabel{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--ai);background:var(--ai-soft);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.ailabel{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ai);background:var(--ai-soft);border-left:2px solid var(--ai-bar);border-radius:0 5px 5px 0;padding:2px 7px;white-space:nowrap}
+.ailabel.neutral{color:var(--muted);background:var(--surface2);border-left-color:var(--border)}  /* status, not model output */
 .tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;border:1px solid var(--border)}
 .bar{flex:1;background:var(--spark);border-radius:2px 2px 0 0;min-height:2px}
 .cA{background:var(--camp-a);color:var(--on-camp-a)}.cB{background:var(--camp-b);color:var(--on-camp-b)}.cC{background:var(--camp-c);color:var(--on-camp-c)}.cD{background:var(--camp-d);color:var(--on-camp-d)}
@@ -33,7 +34,12 @@ nav.tabs{display:flex;gap:2px;overflow-x:auto}
 .meta{margin:5px 0 0;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
 .muted{color:var(--muted)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
-.ai-panel{background:var(--ai-soft);border:1px solid var(--ai-line);border-radius:12px;padding:20px}
+/* AI-written content: green-tinted card, green left edge, mono kicker, serif prose */
+.ai-panel,.ai-card{background:var(--ai-soft);border-left:3px solid var(--ai-bar);border-radius:0 10px 10px 0;padding:18px 20px}
+.ai-card{padding:12px 16px 14px}
+.ai-kicker{margin:0;font-family:var(--font-mono);font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--ai)}
+.ai-text{font-family:var(--font-ai);font-size:17px;line-height:1.55;color:var(--ink)}
+.ai-lead{font-family:var(--font-ai);font-size:20px;line-height:1.4;font-weight:600;letter-spacing:-.005em}
 .stats{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;color:var(--muted)}
 .story-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
 ul.tree,ul.tree ul{list-style:none;margin:0;padding:0}

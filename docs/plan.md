@@ -28,7 +28,7 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 3. **Full comment tree.** Decided: show the full comment tree with camp tags, "cited in digest" marks and collapsible replies.
 4. **Tabs:** Top, New, Ask, Show, Best, plus a "Last 24h" view (designed; the first version ships Top only).
 5. **Freshness:** "Updated 12 min ago, next refresh in 18 min" in the header.
-6. **Own identity:** indigo AI marks and sans titles instead of serif and orange.
+6. **Own identity:** green AI marks (indigo until 2026-12-13) and sans titles instead of serif and orange.
 7. **Newsletter** slot in the footer and story page (daily or weekly), from the earlier design.
 8. **Mobile:** camps become a tab above the comments instead of a sidebar.
 

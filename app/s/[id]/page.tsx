@@ -59,14 +59,15 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
         <div className="story-grid" style={{ marginTop: 24 }}>
           <div style={{ minWidth: 0 }}>
             {hasDigest && (
-              <section className="ai-panel" aria-labelledby="tldr">
-                <h2 id="tldr" style={{ margin: 0, fontSize: 16 }}><span className="ailabel">AI digest</span> <span style={{ marginLeft: 8 }}>{digest!.oneLiner}</span></h2>
+              <section className="ai-panel" aria-label="AI digest">
+                <p className="ai-kicker">AI digest{digest!.status === "article_unreadable" ? " · discussion only" : " · article + discussion"}</p>
+                <h2 id="tldr" className="ai-lead" style={{ margin: "6px 0 0" }}>{digest!.oneLiner}</h2>
                 {digest!.status === "article_unreadable" ? (
                   <p className="muted" style={{ marginBottom: 0 }}>The article could not be read, so this digest covers the discussion only.</p>
                 ) : digest!.articleTldr ? (
                   <>
-                    <p style={{ marginBottom: 8 }}>{digest!.articleTldr}</p>
-                    {digest!.keyPoints && digest!.keyPoints.length > 0 && <ul style={{ margin: 0, paddingLeft: 20 }}>{digest!.keyPoints.map((k, i) => <li key={i}>{k}</li>)}</ul>}
+                    <p className="ai-text" style={{ margin: "12px 0 8px" }}>{digest!.articleTldr}</p>
+                    {digest!.keyPoints && digest!.keyPoints.length > 0 && <ul className="ai-text" style={{ margin: 0, paddingLeft: 20 }}>{digest!.keyPoints.map((k, i) => <li key={i}>{k}</li>)}</ul>}
                   </>
                 ) : null}
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
@@ -83,7 +84,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           <aside aria-label="Where the thread splits" style={{ position: "sticky", top: 80 }}>
             {camps.length > 0 && (
               <section className="ai-panel">
-                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}><span className="ailabel">Camps</span></h2>
+                <h2 className="ai-kicker" style={{ marginBottom: 12 }}>Camps · {camps.length}</h2>
                 <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, marginBottom: 16 }}>
                   {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
                 </div>
@@ -93,7 +94,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                       <p style={{ margin: 0, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
                         <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title}<span className="mono muted" style={{ marginLeft: "auto", fontWeight: 400 }}>{c.share}%</span>
                       </p>
-                      <p style={{ margin: "4px 0" }}>{c.summary}</p>
+                      <p className="ai-text" style={{ margin: "4px 0", fontSize: 16 }}>{c.summary}</p>
                       <p style={{ margin: 0, fontSize: 13 }}>
                         {c.citedCommentIds.map((id, j) => <a key={id} className="u" href={`#c${id}`} style={{ marginRight: 10 }}>Jump to comment {j + 1}</a>)}
                       </p>
@@ -104,7 +105,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                   <div style={{ marginTop: 20 }}>
                     <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Where they disagree</h3>
                     {digest!.disagreements.map((x, i) => (
-                      <p key={i} style={{ margin: "0 0 10px", fontSize: 14 }}><strong>{x.topic}</strong><br />A: {x.a}<br />B: {x.b}</p>
+                      <p key={i} className="ai-text" style={{ margin: "0 0 10px", fontSize: 15 }}><strong>{x.topic}</strong><br />A: {x.a}<br />B: {x.b}</p>
                     ))}
                   </div>
                 )}

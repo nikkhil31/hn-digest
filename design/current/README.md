@@ -21,8 +21,9 @@ The `.dc.html` files need the Design canvas runtime (`support.js`), which is not
 ## Decisions
 - **Tabs:** New, Ask, Show, Best and Last 24h are design-only; the first version ships Top (top 30) only.
 - **Warning colour:** `--warn` (its own token, not a camp colour) marks stale data and failures on the `States` board.
-- **Palette B · Mint Paper.** Near-white and greys with a faint green cast, so indigo is the only violet-blue and marks AI-written content. Primary buttons are ink, not indigo. The other candidates (A Slate Indigo, C Iris Fog) put the chrome too close to indigo.
-- **Camps:** four colours (blue, teal, magenta, amber) that differ in lightness as well as hue, and each chip carries a letter A to D.
+- **Palette B · Mint Paper.** Near-white and greys with a faint green cast. Primary buttons are ink. The other candidates (A Slate Indigo, C Iris Fog) put the chrome too close to the old indigo AI accent.
+- **AI accent: Digest Green (2026-12-13, replaces indigo).** Everything the model wrote sits in a green-tinted card (`--ai-soft`) with a 3px green left edge (`--ai-bar`), a small uppercase mono kicker such as "AI digest · 4 camps" (`--ai`), and serif prose (`--font-ai`, Source Serif 4). The logo mark and focus ring use the same green. All text pairs pass WCAG AA in light and dark (see `palette/contrast.py`, palette "B · Mint Paper + Digest Green"). The `canvas/*.dc.html` artboards predate this change and still show indigo; `tokens.css` and the app are the source of truth for colour.
+- **Camps:** four colours (blue, violet, magenta, amber) that differ in lightness as well as hue, and each chip carries a letter A to D. Camp B moved from teal to violet on 2026-12-13 so green means AI-written only.
 - **Type:** Inter Tight for titles, Inter for UI and body, JetBrains Mono for metadata.
 - **Dark mode** follows the system setting. The dark artboards are generated copies of the light ones: edit the light source, then regenerate the dark one.
 
