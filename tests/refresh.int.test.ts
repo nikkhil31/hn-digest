@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -131,14 +131,16 @@ describe("refresh run", () => {
     expect(r.errors.join()).toMatch(/run aborted/);
   });
 
+  afterEach(() => { vi.unstubAllEnvs(); });
+
   it("returns 401 without the secret", async () => {
-    process.env.REFRESH_SECRET = "s";
+    vi.stubEnv("REFRESH_SECRET", "s");
     expect((await GET(new Request("http://x/api/refresh"))).status).toBe(401);
     expect((await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
   });
 
   it("refuses to run with a secret shorter than 32 characters", async () => {
-    process.env.REFRESH_SECRET = "short-secret";
+    vi.stubEnv("REFRESH_SECRET", "short-secret");
     const res = await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer short-secret" } }));
     expect(res.status).toBe(500);
     expect((await res.json()).error).toMatch(/at least 32/);
