@@ -1,12 +1,12 @@
 # TEMPORARY: runs the batching quality check (step 3 of the rate-limit plan) against the live site, then is deleted.
-# Digests the given stored stories one per call and in batches of 4, and prints both so they can be compared.
+# Runs the given single/batch digest calls on stored stories and prints the results so they can be compared.
 # Saves nothing. Needs the same repo secrets as refresh.yml.
 name: Batch quality check
 on:
   workflow_dispatch:
     inputs:
-      ids:
-        description: "12 comma-separated story ids (3 batches of 4)"
+      calls:
+        description: "Semicolon-separated calls, each mode:ids, e.g. batch:1,2,3;single:4,5 (single up to 3 ids, batch up to 4)"
         required: true
 permissions: {}
 # Same group as refresh.yml: never overlaps a refresh run, so the shared Gemini call spacing is not squeezed.
@@ -19,27 +19,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Run single and batch digests
+      - name: Run the calls
         env:
           APP_URL: ${{ secrets.APP_URL }}
           REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
-          IDS: ${{ inputs.ids }}
+          CALLS: ${{ inputs.calls }}
         run: |
           set -u
           if [ -z "$APP_URL" ] || [ -z "$REFRESH_SECRET" ]; then echo "::error::Missing APP_URL or REFRESH_SECRET repo secret"; exit 1; fi
           case "$APP_URL" in https://*) ;; *) echo "::error::APP_URL must start with https://"; exit 1 ;; esac
-          case "$IDS" in *[!0-9,]*) echo "::error::ids must be digits and commas"; exit 1 ;; esac
-          IFS=',' read -r -a all <<< "$IDS"
-          if [ "${#all[@]}" -ne 12 ]; then echo "::error::need exactly 12 ids"; exit 1; fi
+          case "$CALLS" in *[!0-9,:;a-z]*) echo "::error::calls may only hold digits, commas, colons, semicolons and lowercase letters"; exit 1 ;; esac
           fail=0
-          call() { # mode ids
-            echo "::group::$1 $2"
-            code=$(curl -sS --max-time 120 -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/admin/batch-check?mode=$1&ids=$2")
+          IFS=';' read -r -a items <<< "$CALLS"
+          if [ "${#items[@]}" -gt 12 ]; then echo "::error::at most 12 calls"; exit 1; fi
+          for item in "${items[@]}"; do
+            mode="${item%%:*}"; ids="${item#*:}"
+            case "$mode" in single|batch) ;; *) echo "::error::bad mode $mode"; exit 1 ;; esac
+            case "$ids" in ""|*[!0-9,]*) echo "::error::ids after the colon must be digits and commas"; exit 1 ;; esac
+            echo "::group::$mode $ids"
+            code=$(curl -sS --max-time 120 -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/admin/batch-check?mode=$mode&ids=$ids")
             cat /tmp/out.json; echo; echo "HTTP $code"
             echo "::endgroup::"
-            if [ "$code" != "200" ]; then echo "::error::$1 $2 returned HTTP $code"; fail=1; fi
-          }
-          join() { local IFS=,; echo "$*"; }
-          for i in 0 2 4 6 8 10; do call single "$(join "${all[@]:$i:2}")"; done
-          for i in 0 4 8; do call batch "$(join "${all[@]:$i:4}")"; done
+            if [ "$code" != "200" ]; then echo "::error::$mode $ids returned HTTP $code"; fail=1; fi
+          done
           exit $fail
