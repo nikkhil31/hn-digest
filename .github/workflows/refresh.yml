@@ -1,10 +1,11 @@
 # Triggers the HN refresh every 30 minutes by calling the protected /api/refresh route.
 # Needs repo secrets: APP_URL (e.g. https://your-site.vercel.app, no trailing slash) and REFRESH_SECRET.
+# Runs at :07 and :37 because GitHub drops or delays jobs on the busy :00 and :30 marks.
 # Note: GitHub scheduled runs can start late, and GitHub disables schedules after 60 days without repo activity.
 name: Refresh
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 concurrency:
   group: refresh

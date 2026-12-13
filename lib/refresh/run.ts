@@ -19,6 +19,11 @@ export type Deps = {
 export type RunSummary = { storiesSeen: number; digestsMade: number; aiCalls: number; errors: string[]; ok: boolean; skipped?: boolean };
 
 const PRIORITY: Feed[] = ["top", "best", "new"];
+/** Gemini free tier allows 15 requests per minute, so keep calls at least this far apart. */
+export const MIN_CALL_GAP_MS = 4_500;
+/** Stop the run after this many temporary Gemini outages (503/UNAVAILABLE) in a row. */
+export const MAX_CONSECUTIVE_TRANSIENT = 3;
+const isTransient = (m: string) => /\b50[0-4]\b|UNAVAILABLE|high demand|timed out/i.test(m);
 
 async function mapLimit<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -52,6 +57,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
     byFeed: Object.fromEntries(PRIORITY.map((f) => [f, usage.byFeed[f] - before.byFeed[f]])),
   });
   let digestsMade = 0, storiesSeen = 0;
+  let lastCallAt = 0, transientStreak = 0;
   let okFeeds: Feed[] = [];
   try {
     const feedIds: Partial<Record<Feed, number[]>> = {};
@@ -126,6 +132,9 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
             // count every call, retries included; a retry only runs if the budget still allows it
             beforeCall: async (attempt) => {
               if (attempt > 0 && (!canSpend(feed, usage) || deps.now().getTime() > deadline)) return false;
+              const wait = lastCallAt + MIN_CALL_GAP_MS - deps.now().getTime();
+              if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+              lastCallAt = deps.now().getTime();
               record(usage, feed);
               const s = spent();
               await q.saveRunUsage(runId, s.aiCalls, s.byFeed);
@@ -143,10 +152,17 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
         });
         await q.replaceCommentCamps(item.id, out.digest.camps);
         digestsMade++;
+        transientStreak = 0;
       } catch (e) {
         if (e instanceof RateLimitError) { errors.push(`rate limited, stopping run`); break; }
         errors.push(`story ${item.id}: ${msg(e)}`);
         log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
+        if (isTransient(msg(e))) {
+          // a Gemini outage is not the story's fault: leave its retry count alone, and stop if it keeps happening
+          if (++transientStreak >= MAX_CONSECUTIVE_TRANSIENT) { errors.push("gemini unavailable, stopping run"); break; }
+          continue;
+        }
+        transientStreak = 0;
         try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
       }
     }
