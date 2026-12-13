@@ -36,7 +36,7 @@ export function LeadStory(props: Props) {
       )}
       <Section style={{ marginTop: 14 }}>
         <Action href={page}>Read the digest</Action>
-        <Link href={hn} className="ai" style={{ ...linkStyle, display: "inline-block", marginLeft: 16, fontSize: 14, lineHeight: "44px" }}>Discuss on HN</Link>
+        <Link href={hn} className="ink" style={{ ...linkStyle, display: "inline-block", marginLeft: 16, fontSize: 14, lineHeight: "44px" }}>Discuss on HN</Link>
       </Section>
     </Section>
   );
@@ -50,7 +50,7 @@ export function BriefStory(props: Props) {
       <Heading as="h3" style={{ ...title, margin: "0 0 4px", fontSize: 17 }}><Link href={page} className="ink" style={{ color: light.ink, textDecoration: "none" }}>{`${rank}. ${s.title}`}</Link></Heading>
       <Text className="ink" style={{ margin: "0 0 6px", fontFamily: serif, fontSize: 16, lineHeight: 1.55, color: light.ink }}>{s.oneLiner}</Text>
       <Text className="muted" style={meta}>
-        {`${facts(s)} · `}<Link href={page} className="ai" style={linkStyle}>Read the digest</Link>{" · "}<Link href={hn} className="ai" style={linkStyle}>HN</Link>
+        {`${facts(s)} · `}<Link href={page} className="ink" style={linkStyle}>Read the digest</Link>{" · "}<Link href={hn} className="ink" style={linkStyle}>HN</Link>
       </Text>
     </Section>
   );

@@ -17,7 +17,7 @@ export function IssueEmail({ kind, heading, preview, items, site, webUrl, switch
   return (
     <Layout
       title={heading} preview={preview} site={site}
-      aside={<Link href={webUrl} className="ai" style={{ ...linkStyle, fontSize: 14, display: "inline-block", lineHeight: "44px" }}>Read on the web</Link>}
+      aside={<Link href={webUrl} className="ink" style={{ ...linkStyle, fontSize: 14, display: "inline-block", lineHeight: "44px" }}>Read on the web</Link>}
       footer={<>
         <Para muted small>{`You get this ${kind} email because you signed up at ${site.replace(/^https?:\/\//, "")}. No tracking pixels, no link tracking.`}</Para>
         <Text style={{ margin: 0, fontSize: 14 }}>
