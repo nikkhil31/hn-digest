@@ -1,9 +1,11 @@
 import { FEED_SIZE, domainOf, type Feed, type HnItem } from "../hn/firebase";
 import type { FlatComment } from "../hn/algolia";
 import type { ArticleResult } from "../article/extract";
-import { makeDigest, CALL_TIMEOUT_MS, RateLimitError, TransientAIError, MODEL, type Generate } from "../ai/gemini";
+import { makeDigest, makeBatchDigest, CALL_TIMEOUT_MS, RateLimitError, TransientAIError, MODEL, type Generate } from "../ai/gemini";
+import { batchLimits, estimateTokens, planBatches } from "../ai/batch";
+import type { CleanDigest } from "../ai/schema";
 import { selectComments } from "../ai/select";
-import { canSpend, record, CALL_GAP_MS, nextDayStart, type Usage } from "../ai/budget";
+import { canSpend, record, CALL_GAP_MS, tokenGapMs, nextDayStart, type Usage } from "../ai/budget";
 import { governingFeed, needsDigest } from "./rules";
 import * as q from "../db/queries";
 
@@ -27,6 +29,8 @@ export type RunSummary = {
 const PRIORITY: Feed[] = ["top", "best", "new"];
 /** Stop AI work for the run after this many temporary Gemini outages (503/UNAVAILABLE). Retrying an overloaded model only burns quota. */
 export const MAX_TRANSIENT_PER_RUN = 2;
+/** A batched call needs this much time left in the run to finish (it writes several digests). */
+const BATCH_NEED_MS = 30_000;
 /** How long to wait after a per-minute 429 that gave no retry delay. */
 export const DEFAULT_RETRY_DELAY_MS = 20_000;
 /** Longest wait we accept after a per-minute 429 inside one run. */
@@ -82,12 +86,12 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
    * Claim the next call slot from the database (shared by every trigger) and wait for it. Counts the call.
    * Throws PausedError if the slot is past the run deadline.
    */
-  const takeCallSlot = async (feed: Feed, signal: AbortSignal) => {
-    const slot = await q.reserveCallSlot(deps.now(), CALL_GAP_MS * gapMultiplier);
+  const takeCallSlot = async (feed: Feed, signal: AbortSignal, estTokens = 0, needMs = CALL_TIMEOUT_MS) => {
+    const slot = await q.reserveCallSlot(deps.now(), Math.max(CALL_GAP_MS * gapMultiplier, tokenGapMs(estTokens)));
     const wait = slot.getTime() - deps.now().getTime();
     // A call needs room to finish: the story timeout ends at deadline + 6s, so a slot later than that minus the
     // call timeout would leave too little time and turn into a counted failure that is the clock's fault, not the story's.
-    if (slot.getTime() > deadline + 6_000 - CALL_TIMEOUT_MS) throw new PausedError("deadline");
+    if (slot.getTime() > deadline + 6_000 - needMs) throw new PausedError("deadline");
     if (wait > 0) await sleepFor(wait, signal);
     record(usage, feed);
     const s = spent();
@@ -138,94 +142,182 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
     const exhausted = await q.exhaustedUntil(deps.now());
     if (exhausted) { paused = "daily-limit"; log(`gemini daily quota used up until ${exhausted.toISOString()}, skipping AI work`); }
 
-    stories: for (const { item, feeds } of candidates) {
-      if (paused) break;
-      if (deps.now().getTime() > deadline) break;
+    type Prepared = {
+      item: HnItem; feed: Feed; ex: (typeof existing extends Map<number, infer V> ? V | null : never); commentCount: number;
+      picked: ReturnType<typeof selectComments>; articleText: string | null; articleOk: boolean; tokens: number; domain: string | null;
+    };
+    let halt = false;       // stop AI work for this run (Gemini unavailable)
+    let batchingOff = false; // a batch call failed in an unexpected way: one story per call for the rest of the run
+    const stop = () => halt || !!paused || deps.now().getTime() > deadline;
+
+    const saveOne = async (p: Prepared, d: CleanDigest, tokensIn: number, tokensOut: number) => {
+      await q.saveDigest({
+        storyId: p.item.id, status: p.articleOk ? "ready" : "article_unreadable",
+        oneLiner: d.oneLiner, articleTldr: d.articleTldr, keyPoints: d.keyPoints,
+        camps: d.camps, disagreements: d.disagreements, shapeTag: d.shapeTag,
+        commentsRead: p.picked.length, commentCountAtDigest: p.commentCount, failCount: 0,
+        model: MODEL, tokensIn, tokensOut,
+      });
+      await q.replaceCommentCamps(p.item.id, d.camps);
+      digestsMade++;
+    };
+
+    /** Fetch comments and article and pick what goes in the prompt. Returns null if the story needs no AI call (or failed). */
+    const prepare = async ({ item, feeds }: { item: HnItem; feeds: Feed[] }): Promise<Prepared | null> => {
       const feed = governingFeed(feeds)!;
       const commentCount = item.descendants ?? 0;
       const ex = existing.get(item.id) ?? null;
-      if (!needsDigest({ feeds, commentCount, existing: ex, now: deps.now() })) continue;
-      if (!canSpend(feed, usage)) continue;
+      try {
+        log(`story ${item.id} start`);
+        const remaining = Math.max(2_000, deadline + 6_000 - deps.now().getTime());
+        const [comments, article] = await withTimeout(Promise.all([
+          commentCount > 0 ? deps.fetchComments(item.id) : Promise.resolve([] as FlatComment[]),
+          deps.fetchArticle(item.url),
+        ]), Math.min(15_000, remaining), "comments/article fetch");
+        log(`story ${item.id} fetched`);
+        if (comments.length) await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
+        const picked = selectComments(comments.map((c) => ({ ...c })));
+        const articleText = article.ok ? article.text : null;
+        if (!articleText && picked.length === 0) {
+          await q.saveDigest({ storyId: item.id, status: "article_unreadable", commentCountAtDigest: commentCount, commentsRead: 0, model: null });
+          digestsMade++;
+          return null;
+        }
+        return { item, feed, ex, commentCount, picked, articleText, articleOk: article.ok, tokens: estimateTokens(articleText, picked), domain: domainOf(item.url) };
+      } catch (e) {
+        errors.push(`story ${item.id}: ${msg(e)}`);
+        log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
+        try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
+        return null;
+      }
+    };
 
-      // a per-minute 429 waits and retries the same story once, without counting a failure
+    /** A call-level Gemini error. Returns "retry" to repeat the same call once, or "stop" to end AI work. Never counts a story failure. */
+    const onRateLimit = async (e: RateLimitError, rateTry: number): Promise<"retry" | "stop"> => {
+      if (e.kind === "day") {
+        const until = nextDayStart(deps.now());
+        await q.markExhausted(until);
+        paused = "daily-limit";
+        log(`gemini daily quota hit, no AI calls until ${until.toISOString()}`);
+        return "stop";
+      }
+      // per-minute (or unknown): slow down for the rest of the run, wait what Google asked, then retry once
+      gapMultiplier = Math.min(4, gapMultiplier * 2);
+      const wait = (e.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS) + Math.floor(Math.random() * 3_000);
+      if (rateTry === 1 || wait > MAX_RETRY_WAIT_MS || deps.now().getTime() + wait > deadline) {
+        paused = "minute-limit"; log(`gemini per-minute limit, pausing run`); return "stop";
+      }
+      log(`gemini per-minute limit, waiting ${wait}ms`);
+      await sleepFor(wait);
+      return "retry";
+    };
+
+    /** One story, one call (plus one retry on bad output). */
+    const digestSingle = async (p: Prepared) => {
       for (let rateTry = 0; rateTry < 2; rateTry++) {
         // one controller per story: when the story times out, its Gemini call and its spacing wait are cancelled
         const ctl = new AbortController();
         try {
-          log(`story ${item.id} start`);
-          const remaining = Math.max(2_000, deadline + 6_000 - deps.now().getTime());
-          const [comments, article] = await withTimeout(Promise.all([
-            commentCount > 0 ? deps.fetchComments(item.id) : Promise.resolve([] as FlatComment[]),
-            deps.fetchArticle(item.url),
-          ]), Math.min(15_000, remaining), "comments/article fetch");
-          log(`story ${item.id} fetched`);
-          if (comments.length) {
-            await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
-          }
-          const picked = selectComments(comments.map((c) => ({ ...c })));
-          const articleText = article.ok ? article.text : null;
-          if (!articleText && picked.length === 0) {
-            await q.saveDigest({ storyId: item.id, status: "article_unreadable", commentCountAtDigest: commentCount, commentsRead: 0, model: null });
-            digestsMade++;
-            continue stories;
-          }
           // The spacing wait for the first call happens here, outside the story timeout, so waiting never counts as a failure.
-          await takeCallSlot(feed, ctl.signal);
+          await takeCallSlot(p.feed, ctl.signal, p.tokens);
           const out = await withTimeout(makeDigest(
-            { title: item.title!, domain: domainOf(item.url), articleText, comments: picked, commentCount },
+            { title: p.item.title!, domain: p.domain, articleText: p.articleText, comments: p.picked, commentCount: p.commentCount },
             deps.generate,
             {
               signal: ctl.signal,
               // attempt 0 was counted and spaced above; a retry (bad JSON) is spaced and counted like any call, if the budget allows
               beforeCall: async (attempt) => {
                 if (attempt === 0) return true;
-                if (!canSpend(feed, usage) || deps.now().getTime() > deadline) return false;
-                try { await takeCallSlot(feed, ctl.signal); } catch (e) { if (e instanceof PausedError) return false; throw e; }
+                if (!canSpend(p.feed, usage) || deps.now().getTime() > deadline) return false;
+                try { await takeCallSlot(p.feed, ctl.signal, p.tokens); } catch (e) { if (e instanceof PausedError) return false; throw e; }
                 return true;
               },
             },
           ), Math.min(40_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "digest", ctl);
-          log(`story ${item.id} digested`);
-          await q.saveDigest({
-            storyId: item.id, status: article.ok ? "ready" : "article_unreadable",
-            oneLiner: out.digest.oneLiner, articleTldr: out.digest.articleTldr, keyPoints: out.digest.keyPoints,
-            camps: out.digest.camps, disagreements: out.digest.disagreements, shapeTag: out.digest.shapeTag,
-            commentsRead: picked.length, commentCountAtDigest: commentCount, failCount: 0,
-            model: MODEL, tokensIn: out.tokensIn, tokensOut: out.tokensOut,
-          });
-          await q.replaceCommentCamps(item.id, out.digest.camps);
-          digestsMade++;
-          continue stories;
+          log(`story ${p.item.id} digested`);
+          await saveOne(p, out.digest, out.tokensIn, out.tokensOut);
+          return;
         } catch (e) {
-          if (e instanceof PausedError) { paused = e.reason; break stories; }
-          if (e instanceof RateLimitError) {
-            if (e.kind === "day") {
-              const until = nextDayStart(deps.now());
-              await q.markExhausted(until);
-              paused = "daily-limit";
-              log(`gemini daily quota hit, no AI calls until ${until.toISOString()}`);
-              break stories;
-            }
-            // per-minute (or unknown): slow down for the rest of the run, wait what Google asked, then retry this story once
-            gapMultiplier = Math.min(4, gapMultiplier * 2);
-            const wait = (e.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS) + Math.floor(Math.random() * 3_000);
-            if (rateTry === 1 || wait > MAX_RETRY_WAIT_MS || deps.now().getTime() + wait > deadline) {
-              paused = "minute-limit"; log(`gemini per-minute limit, pausing run`); break stories;
-            }
-            log(`gemini per-minute limit, waiting ${wait}ms`);
-            await sleepFor(wait);
-            continue; // retry the same story
-          }
-          errors.push(`story ${item.id}: ${msg(e)}`);
-          log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
+          if (e instanceof PausedError) { paused = e.reason; return; }
+          if (e instanceof RateLimitError) { if ((await onRateLimit(e, rateTry)) === "retry") continue; return; }
+          errors.push(`story ${p.item.id}: ${msg(e)}`);
+          log(`story ${p.item.id} failed: ${msg(e).slice(0, 200)}`);
           if (e instanceof TransientAIError) {
             // a Gemini outage is not the story's fault: leave its retry count alone, and stop AI work if it keeps happening
-            if (++transientCount >= MAX_TRANSIENT_PER_RUN) { errors.push("gemini unavailable, stopping run"); break stories; }
-            continue stories;
+            if (++transientCount >= MAX_TRANSIENT_PER_RUN) { errors.push("gemini unavailable, stopping run"); halt = true; }
+            return;
           }
-          try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
-          continue stories;
+          try { await q.markFailed(p.item.id, p.ex?.failCount ?? 0, p.commentCount); } catch { /* keep going */ }
+          return;
         }
+      }
+    };
+
+    /**
+     * Several stories, one call. A story whose digest is missing or invalid is redone alone; a failed call marks nobody
+     * as failed. The call is charged to the first story's feed, so a mixed group can take another feed a little past its soft limit.
+     */
+    const digestBatch = async (batch: Prepared[]) => {
+      const redo: Prepared[] = [];
+      let out: Awaited<ReturnType<typeof makeBatchDigest>> | null = null;
+      for (let rateTry = 0; rateTry < 2 && !out; rateTry++) {
+        const ctl = new AbortController();
+        try {
+          await takeCallSlot(batch[0].feed, ctl.signal, batch.reduce((n, p) => n + p.tokens, 0), BATCH_NEED_MS);
+          log(`batch of ${batch.length} start: ${batch.map((p) => p.item.id).join(",")}`);
+          out = await withTimeout(makeBatchDigest(
+            batch.map((p) => ({ id: p.item.id, title: p.item.title!, domain: p.domain, articleText: p.articleText, comments: p.picked, commentCount: p.commentCount })),
+            deps.generate, { signal: ctl.signal },
+          ), Math.min(45_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "batch digest", ctl);
+        } catch (e) {
+          if (e instanceof PausedError) { paused = e.reason; return; }
+          if (e instanceof RateLimitError) { if ((await onRateLimit(e, rateTry)) === "retry") continue; return; }
+          errors.push(`batch: ${msg(e)}`);
+          log(`batch failed: ${msg(e).slice(0, 200)}`);
+          if (e instanceof TransientAIError) {
+            if (++transientCount >= MAX_TRANSIENT_PER_RUN) { errors.push("gemini unavailable, stopping run"); halt = true; }
+            return; // nobody is marked failed; the stories stay queued
+          }
+          // timeout or unexpected error: stop batching for this run and do these stories one per call, with no failure counted for the batch
+          batchingOff = true;
+          redo.push(...batch);
+          break;
+        }
+      }
+      if (out) {
+        // saving is outside the call's try/catch: a database error here must not redo stories that were already saved
+        for (const p of batch) {
+          const r = out.results.get(p.item.id)!;
+          if (!r.ok) { log(`story ${p.item.id} not usable from batch (${r.error.slice(0, 120)}), redoing alone`); redo.push(p); continue; }
+          try { await saveOne(p, r.digest, Math.round(out.tokensIn / batch.length), Math.round(out.tokensOut / batch.length)); }
+          catch (e) {
+            errors.push(`story ${p.item.id}: ${msg(e)}`);
+            try { await q.markFailed(p.item.id, p.ex?.failCount ?? 0, p.commentCount); } catch { /* keep going */ }
+          }
+        }
+        log(`batch done: ${batch.length - redo.length}/${batch.length} usable`);
+      }
+      for (const p of redo) { if (stop()) return; await digestSingle(p); }
+    };
+
+    const eligible = candidates.filter(({ item, feeds }) =>
+      needsDigest({ feeds, commentCount: item.descendants ?? 0, existing: existing.get(item.id) ?? null, now: deps.now() }));
+    const limits = batchLimits();
+    let next = 0;
+    while (next < eligible.length && !stop()) {
+      // take a window of stories, fetch their text together, then group them into calls
+      const window: typeof eligible = [];
+      while (next < eligible.length && window.length < limits.maxStories * 2) {
+        const c = eligible[next++];
+        if (canSpend(governingFeed(c.feeds)!, usage)) window.push(c);
+      }
+      const prepared = (await mapLimit(window, 4, prepare)).filter((x): x is Prepared => !!x);
+      const groups = planBatches(prepared.map((p) => ({ ...p, id: p.item.id })), limits);
+      for (const g of groups) {
+        if (stop()) break;
+        if (!canSpend(g[0].feed, usage)) continue;
+        if (g.length === 1 || batchingOff) { for (const p of g) { if (stop()) break; await digestSingle(p); } }
+        else await digestBatch(g);
       }
     }
   } catch (e) {

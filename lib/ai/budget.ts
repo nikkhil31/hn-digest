@@ -8,6 +8,13 @@ export const AI_RPM = envInt("AI_RPM", 10);
 /** Minimum time between the starts of two Gemini calls. */
 export const CALL_GAP_MS = Math.ceil(60_000 / Math.max(1, AI_RPM));
 
+/** Input tokens per minute we allow ourselves (Google's free tier is 250K). Only matters for big batched calls. */
+export const AI_TPM = envInt("AI_TPM", 200_000);
+/** Minimum gap that keeps `tokens` of input inside the per-minute token budget. */
+export function tokenGapMs(tokens: number): number {
+  return Math.ceil((tokens * 60_000) / AI_TPM);
+}
+
 function envInt(name: string, fallback: number): number {
   const n = Number.parseInt(process.env[name] ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;

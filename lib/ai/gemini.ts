@@ -1,12 +1,15 @@
 import { GoogleGenAI } from "@google/genai";
-import { parseDigest, cleanDigest, DIGEST_JSON_SCHEMA, type CleanDigest } from "./schema";
-import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
+import { parseDigest, parseBatch, cleanDigest, DIGEST_JSON_SCHEMA, BATCH_JSON_SCHEMA, type CleanDigest } from "./schema";
+import { SYSTEM_PROMPT, BATCH_SYSTEM_PROMPT, buildUserPrompt, buildBatchPrompt } from "./prompt";
+import { namesOtherStory } from "./batch";
 import type { SelComment } from "./select";
 
 // "gemini-flash-lite-latest" returned 404 on the live API. Override with GEMINI_MODEL without a code change.
 export const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export const CALL_TIMEOUT_MS = 20_000;
+/** A batch writes ~4 digests, so it gets longer than a single story. */
+export const BATCH_CALL_TIMEOUT_MS = 40_000;
 
 /**
  * Gemini said 429. `kind` tells a per-minute limit (clears in seconds, wait and go on) from a per-day limit
@@ -44,19 +47,21 @@ export type DigestInput = {
 export type DigestOutput = { digest: CleanDigest; tokensIn: number; tokensOut: number; calls: number };
 
 /** Minimal surface so tests can inject a fake. */
-export type Generate = (system: string, user: string, signal?: AbortSignal) => Promise<{ text: string; tokensIn: number; tokensOut: number }>;
+export type GenerateOptions = { timeoutMs?: number; schema?: object };
+export type Generate = (system: string, user: string, signal?: AbortSignal, opts?: GenerateOptions) => Promise<{ text: string; tokensIn: number; tokensOut: number }>;
 
 export function geminiGenerate(apiKey: string): Generate {
   const ai = new GoogleGenAI({ apiKey });
-  return async (system, user, signal) => {
+  return async (system, user, signal, gopts) => {
+    const timeoutMs = gopts?.timeoutMs ?? CALL_TIMEOUT_MS;
     try {
       const res = await ai.models.generateContent({
         model: MODEL,
         contents: user,
-        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: DIGEST_JSON_SCHEMA, temperature: 0.3,
+        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: gopts?.schema ?? DIGEST_JSON_SCHEMA, temperature: 0.3,
           // keep one story well inside the 60s function limit; a timed-out call still counts against the budget.
           // `signal` is the story's own controller, so a story that timed out cancels its call.
-          abortSignal: signal ? AbortSignal.any([signal, AbortSignal.timeout(CALL_TIMEOUT_MS)]) : AbortSignal.timeout(CALL_TIMEOUT_MS),
+          abortSignal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
         },
       });
       return {
@@ -100,4 +105,37 @@ export async function makeDigest(input: DigestInput, generate: Generate, opts: D
     }
   }
   throw new Error(`digest invalid after retry: ${lastErr.slice(0, 200)}`);
+}
+
+export type BatchStoryInput = DigestInput & { id: number };
+export type BatchOutput = {
+  /** One entry per story. A failed entry should be retried alone with makeDigest. */
+  results: Map<number, { ok: true; digest: CleanDigest } | { ok: false; error: string }>;
+  tokensIn: number; tokensOut: number;
+};
+
+/**
+ * One call for several stories. No retry here: a call-level failure (429, 503, timeout) throws and leaves every
+ * story untouched; a story whose item is missing or invalid is reported as failed so the caller can redo it alone.
+ */
+export async function makeBatchDigest(stories: BatchStoryInput[], generate: Generate, opts: { signal?: AbortSignal } = {}): Promise<BatchOutput> {
+  if (opts.signal?.aborted) throw new Error("digest cancelled");
+  const r = await generate(BATCH_SYSTEM_PROMPT, buildBatchPrompt(stories), opts.signal, { timeoutMs: BATCH_CALL_TIMEOUT_MS, schema: BATCH_JSON_SCHEMA });
+  const parsed = parseBatch(r.text, stories.map((s) => s.id));
+  const results: BatchOutput["results"] = new Map();
+  for (const st of stories) {
+    const p = parsed.get(st.id)!;
+    if (!p.ok) { results.set(st.id, p); continue; }
+    const own = new Set(st.comments.map((c) => c.hnId));
+    // a citation of a comment that belongs to another story in the batch means the digests got mixed up
+    const foreign = new Set(stories.filter((o) => o.id !== st.id).flatMap((o) => o.comments.map((c) => c.hnId)));
+    if (p.digest.camps.some((c) => c.cited_comment_ids.some((id) => foreign.has(id) && !own.has(id)))) {
+      results.set(st.id, { ok: false, error: "digest cites a comment from another story in the batch" });
+      continue;
+    }
+    const digest = cleanDigest(p.digest, own, !!st.articleText);
+    const other = namesOtherStory(digest.oneLiner, st.title, stories.filter((o) => o.id !== st.id).map((o) => o.title));
+    results.set(st.id, other ? { ok: false, error: `digest names another story in the batch ("${other.slice(0, 60)}")` } : { ok: true, digest });
+  }
+  return { results, tokensIn: r.tokensIn, tokensOut: r.tokensOut };
 }

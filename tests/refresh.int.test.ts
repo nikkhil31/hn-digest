@@ -128,6 +128,106 @@ describe("refresh run", () => {
     expect(await db.select().from(schema.digests)).toHaveLength(0); // no story marked failed
   });
 
+  describe("batching", () => {
+    const ids = [1, 2, 3, 4, 5];
+    const items = Object.fromEntries(ids.map((i) => [i, item(i, { url: `https://site${i}.com/a` })]));
+    const camps = [{ title: "A", share: 50, summary: "s", cited_comment_ids: [11] }, { title: "B", share: 50, summary: "s", cited_comment_ids: [12] }];
+    /** A fake model that answers batched prompts with one digest per STORY line, and single prompts as usual. */
+    const model = (o: { bad?: number[]; oneLiner?: (id: number) => string; log?: string[] } = {}) => async (system: string, user: string) => {
+      if (!system.includes("BATCH MODE")) { o.log?.push("single"); return { text: goodJson([11, 12]), tokensIn: 10, tokensOut: 4 }; }
+      const got = [...user.matchAll(/STORY story_id=(\d+)/g)].map((m) => Number(m[1]));
+      o.log?.push(`batch:${got.join(",")}`);
+      const digests = got.map((id) => (o.bad?.includes(id) ? { story_id: id, one_liner: "" } : { story_id: id, one_liner: o.oneLiner?.(id) ?? `digest ${id}`, article_tldr: "t", camps }));
+      return { text: JSON.stringify({ digests }), tokensIn: 400, tokensOut: 40 };
+    };
+    const run = (generate: Deps["generate"], over: Partial<Deps> = {}) =>
+      runRefresh(deps({ items, top: ids, generate, ...over }));
+
+    it("digests 4 stories in one call and 1 in a second", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const r = await run(model({ log }));
+      expect(log).toEqual(["batch:1,2,3,4", "single"]);
+      expect(r.aiCalls).toBe(2);
+      expect(r.digestsMade).toBe(5);
+      const rows = await db.select().from(schema.digests);
+      expect(rows).toHaveLength(5);
+      expect(rows.find((d) => d.storyId === 2)!.oneLiner).toBe("digest 2");
+      expect(rows.every((d) => d.tokensIn === 100 || d.tokensIn === 10)).toBe(true);
+    });
+
+    it("redoes only the story whose item is invalid, alone", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const r = await run(model({ bad: [3], log }));
+      expect(log).toEqual(["batch:1,2,3,4", "single", "single"]);
+      expect(r.digestsMade).toBe(5);
+      expect((await db.select().from(schema.digests)).every((d) => d.status === "ready" && d.failCount === 0)).toBe(true);
+    });
+
+    it("redoes a story whose digest names another story in the batch", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const titled = { ...items, 2: item(2, { title: "Rust is replacing C in the kernel", url: "https://site2.com/a" }) };
+      await runRefresh(deps({ items: titled, top: ids, generate: model({ log, oneLiner: (id) => (id === 1 ? "A look at Rust is replacing C in the kernel today" : `digest ${id}`) }) }));
+      expect(log.filter((l) => l === "single").length).toBe(2); // story 1 redone, plus story 5
+      expect((await db.select().from(schema.digests).where(eq(schema.digests.storyId, 1)))[0].oneLiner).toBe("ok");
+    });
+
+    it("redoes a story whose digest cites another story's comment", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const two = { 1: item(1, { url: "https://a.com/1" }), 2: item(2, { url: "https://b.com/2" }) };
+      const comments: Record<number, number[]> = { 1: [101, 102], 2: [201, 202] };
+      let batched = false;
+      const generate: Deps["generate"] = async (system, user) => {
+        if (!system.includes("BATCH MODE")) { log.push("single"); return { text: goodJson([101, 102]), tokensIn: 1, tokensOut: 1 }; }
+        batched = true;
+        const mk = (id: number, cite: number[]) => ({ story_id: id, one_liner: `d${id}`, article_tldr: "t",
+          camps: [{ title: "A", share: 50, summary: "s", cited_comment_ids: [cite[0]] }, { title: "B", share: 50, summary: "s", cited_comment_ids: [cite[1]] }] });
+        return { text: JSON.stringify({ digests: [mk(1, [101, 201]), mk(2, [201, 202])] }), tokensIn: 1, tokensOut: 1 };
+      };
+      await runRefresh(deps({ items: two, top: [1, 2], generate, fetchComments: async (id) => comments[id].map((c) => comment(c)) }));
+      expect(batched).toBe(true);
+      expect(log).toEqual(["single"]); // story 1 cited story 2's comment 201: redone alone; story 2 is fine
+    });
+
+    it("a 503 on the batch marks nobody failed", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const r = await run(async () => { throw new TransientAIError("503 UNAVAILABLE"); });
+      expect(r.digestsMade).toBe(0);
+      expect(await db.select().from(schema.digests)).toHaveLength(0);
+    });
+
+    it("a per-minute 429 on the batch waits and retries the same batch", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      let n = 0;
+      const m = model({ log });
+      const r = await run(async (s, u) => { if (n++ === 0) throw new RateLimitError("429", "minute", 3_000); return m(s, u); });
+      expect(r.paused).toBeUndefined();
+      expect(r.digestsMade).toBe(5);
+      expect(log[0]).toBe("batch:1,2,3,4");
+    });
+
+    it("an unexpected batch error falls back to one story per call without counting a failure", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const m = model({ log });
+      const r = await run(async (s, u, sig, o) => { if (s.includes("BATCH MODE")) throw new Error("socket hang up"); return m(s, u); });
+      expect(r.digestsMade).toBe(5);
+      expect((await db.select().from(schema.digests)).every((d) => d.status === "ready" && d.failCount === 0)).toBe(true);
+    });
+
+    it("keeps same-domain stories out of one batch", async () => {
+      vi.stubEnv("AI_BATCH_SIZE", "4");
+      const log: string[] = [];
+      const same = Object.fromEntries(ids.slice(0, 2).map((i) => [i, item(i, { url: `https://same.com/${i}` })]));
+      await runRefresh(deps({ items: same, top: [1, 2], generate: model({ log }) }));
+      expect(log).toEqual(["single", "single"]);
+    });
+  });
+
   it("shares call spacing across runs through the database", async () => {
     const stamps: number[] = [];
     let t = NOW.getTime();
