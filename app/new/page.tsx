@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { FeedPage } from "@/components/FeedPage";
 export const revalidate = 300;
+export const metadata: Metadata = { title: "New", description: "The newest Hacker News stories, with AI digests once a thread has enough comments.", alternates: { canonical: "/new" }, openGraph: { type: "website", siteName: "HN Digest", url: "/new", title: "New · HN Digest", description: "The newest Hacker News stories, with AI digests once a thread has enough comments." }, twitter: { card: "summary_large_image", title: "New · HN Digest", description: "The newest Hacker News stories, with AI digests once a thread has enough comments." } };
 export default function Page() {
   return <FeedPage feed="new" />;
 }

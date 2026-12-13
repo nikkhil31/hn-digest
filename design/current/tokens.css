@@ -34,6 +34,7 @@
   --font-ai: 'Source Serif 4', Georgia, 'Times New Roman', serif;  /* AI-written prose */
 }
 
+/* NOTE: the two dark blocks below must stay identical; edit both. */
 /* dark follows the visitor's system setting unless they chose a theme (data-theme on <html>) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
