@@ -53,7 +53,7 @@ export function StoryRow({ story, digest, rank, activity }: { story: Story; dige
         )}
       </div>
       <div className="shape">
-        {activity && digest?.shapeTag ? (
+        {activity && activity.last > activity.first && digest?.shapeTag ? (
           <ThreadShape activity={activity} postedAt={story.createdAt} tag={digest.shapeTag} />
         ) : null}
       </div>

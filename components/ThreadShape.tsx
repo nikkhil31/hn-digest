@@ -15,7 +15,7 @@ function span(ms: number): string {
   if (h < 48) return r && h < 10 ? `${h}h ${r}m` : `${h}h`;
   return `${Math.round(h / 24)}d`;
 }
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 
 /**
  * Comment volume over time. Bars and depth are computed from HN timestamps (neutral ink, not AI).
@@ -29,19 +29,20 @@ export function ThreadShape({ activity, postedAt, tag, full = false }: { activit
   const t0 = first - postedAt.getTime();
   const step = (last - first) / bins.length;
   const rel = (ms: number) => `+${span(Math.max(0, ms))}`;
-  const alt = `Thread shape: ${plural(total, "comment")} from ${rel(t0)} to ${rel(last - postedAt.getTime())} after posting, `
-    + `busiest ${rel(first - postedAt.getTime() + peak * step)} to ${rel(first - postedAt.getTime() + (peak + 1) * step)} with ${plural(max, "comment")}, `
+  const allTie = bins.every((n) => n === bins[0]);
+  const alt = `Thread shape: ${plural(total, "comment")} read, from ${rel(t0)} to ${rel(last - postedAt.getTime())} after posting, `
+    + (allTie ? "" : `busiest ${rel(first - postedAt.getTime() + peak * step)} to ${rel(first - postedAt.getTime() + (peak + 1) * step)} with ${plural(max, "comment")}, `)
     + `${plural(maxDepth, "level")} deep${tag ? `, labelled ${tag}` : ""}.`;
   const meta = tag ? TAGS[tag] : undefined;
   return (
-    <figure className={`tshape${full ? " full" : ""}`} aria-label={alt} style={{ margin: 0 }}>
+    <figure className={`tshape${full ? " full" : ""}`} style={{ margin: 0 }}>
       <figcaption className="mono muted tshape-cap">Thread shape</figcaption>
       <div className="tshape-bars" role="img" aria-label={alt} style={{ height: H }}>
         {bins.map((n, i) => {
           const a = rel(first - postedAt.getTime() + i * step), b = rel(first - postedAt.getTime() + (i + 1) * step);
-          const pos = i < 3 ? "l" : i > 8 ? "r" : "m";
+          const pos = i < 6 ? "l" : "r";
           return (
-            <span key={i} className="tb" data-pos={pos} data-tip={`${plural(n, "comment")} · ${a}–${b}`}
+            <span key={i} className="tb" data-pos={pos} data-tip={`${plural(n, "comment")}\n${a}–${b}`}
               style={{ "--i": n / max, "--d": `${i * 28}ms` } as React.CSSProperties}>
               <span className={`bar${n === 0 ? " zero" : ""}${i === peak && n > 0 ? " peak" : ""}`} style={{ height: n === 0 ? 2 : Math.max(4, Math.round((n / max) * H)) }} />
             </span>
@@ -63,7 +64,7 @@ export function ThreadShape({ activity, postedAt, tag, full = false }: { activit
       </div>
       {full && (
         <p className="muted tshape-legend">
-          {meta && <>{meta.hint} </>}Each bar is one slice of the thread&apos;s lifetime; taller and darker means more comments. Bars are counted from HN timestamps. Only the label is AI-chosen.
+          {meta && <>{meta.hint} </>}Each bar is one slice of the thread&apos;s lifetime; taller and stronger means more comments. Bars are counted from HN timestamps. Only the label is AI-chosen.
         </p>
       )}
     </figure>

@@ -53,15 +53,15 @@ footer.site{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--
 /* Thread shape: neutral computed bars; only the label is AI (green). */
 .tshape-cap{margin:0 0 8px;font-size:11.5px}
 .tshape-bars{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
-.tb{position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
-.tb .bar{display:block;width:100%;border-radius:2px 2px 0 0;transform-origin:bottom;background:color-mix(in srgb,var(--spark) calc(30% + 70% * var(--i)),var(--bg));animation:grow .55s cubic-bezier(.2,.7,.2,1) var(--d) both;transition:filter .12s}
+.tb{cursor:default;position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
+.tb .bar{display:block;width:100%;border-radius:2px 2px 0 0;transform-origin:bottom;background:var(--spark);background:color-mix(in srgb,var(--ink) calc(70% * var(--i)),var(--spark));animation:grow .55s cubic-bezier(.2,.7,.2,1) var(--d) both;transition:filter .12s}
 .tb .bar.peak{background:var(--ink)}
 .tb .bar.zero{background:var(--line)}
 .tb:hover .bar{filter:brightness(.8)}
 .tb::before{content:"";position:absolute;inset:0 -1px}
-.tb::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;pointer-events:none;opacity:0;font:500 11.5px var(--font-mono);background:var(--ink);color:var(--bg);padding:4px 8px;border-radius:6px;transition:opacity .12s}
+.tb::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:4;white-space:pre;line-height:1.35;pointer-events:none;display:none;font:500 11.5px var(--font-mono);background:var(--ink);color:var(--bg);padding:4px 8px;border-radius:6px;}
 .tb[data-pos=l]::after{left:0;transform:none}.tb[data-pos=r]::after{left:auto;right:0;transform:none}
-.tb:hover::after{opacity:1}
+.tb:hover::after{display:block}
 .tshape-axis{display:flex;justify-content:space-between;margin-top:3px;font-size:10.5px}
 .tshape-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
 .shape-tag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ai);background:var(--ai-soft);border:1px solid var(--ai-line);border-radius:999px;padding:3px 10px 3px 8px;white-space:nowrap}
