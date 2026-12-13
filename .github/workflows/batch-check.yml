@@ -6,12 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       ids:
-        description: "Comma-separated story ids: 12 for single+batch, or 1-3 with only=single"
+        description: "12 comma-separated story ids (3 batches of 4)"
         required: true
-      only:
-        description: "Leave empty for single+batch, or 'single' to digest 1-3 stories one per call"
-        required: false
-        default: ""
 permissions: {}
 # Same group as refresh.yml: never overlaps a refresh run, so the shared Gemini call spacing is not squeezed.
 concurrency:
@@ -28,13 +24,13 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
           IDS: ${{ inputs.ids }}
-          ONLY: ${{ inputs.only }}
         run: |
           set -u
           if [ -z "$APP_URL" ] || [ -z "$REFRESH_SECRET" ]; then echo "::error::Missing APP_URL or REFRESH_SECRET repo secret"; exit 1; fi
           case "$APP_URL" in https://*) ;; *) echo "::error::APP_URL must start with https://"; exit 1 ;; esac
           case "$IDS" in *[!0-9,]*) echo "::error::ids must be digits and commas"; exit 1 ;; esac
           IFS=',' read -r -a all <<< "$IDS"
+          if [ "${#all[@]}" -ne 12 ]; then echo "::error::need exactly 12 ids"; exit 1; fi
           fail=0
           call() { # mode ids
             echo "::group::$1 $2"
@@ -44,13 +40,6 @@ jobs:
             if [ "$code" != "200" ]; then echo "::error::$1 $2 returned HTTP $code"; fail=1; fi
           }
           join() { local IFS=,; echo "$*"; }
-          if [ "$ONLY" = "single" ]; then
-            if [ "${#all[@]}" -lt 1 ] || [ "${#all[@]}" -gt 3 ]; then echo "::error::only=single takes 1-3 ids"; exit 1; fi
-            call single "$(join "${all[@]}")"
-            exit $fail
-          fi
-          if [ -n "$ONLY" ]; then echo "::error::only must be empty or 'single'"; exit 1; fi
-          if [ "${#all[@]}" -ne 12 ]; then echo "::error::need exactly 12 ids"; exit 1; fi
           for i in 0 2 4 6 8 10; do call single "$(join "${all[@]:$i:2}")"; done
           for i in 0 4 8; do call batch "$(join "${all[@]:$i:4}")"; done
           exit $fail
