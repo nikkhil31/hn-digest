@@ -22,8 +22,9 @@ export function StoryRow({ story, digest, rank, activity }: { story: Story; dige
           <span>{age(story.createdAt)}</span>
         </p>
         {ready ? (
-          <div style={{ marginTop: 10, maxWidth: "74ch" }}>
-            <p style={{ margin: 0, lineHeight: 1.55 }}><span className="ailabel" style={{ marginRight: 8 }}>AI digest</span>{digest!.oneLiner}</p>
+          <div className="ai-card" style={{ marginTop: 12, maxWidth: "78ch" }}>
+            <p className="ai-kicker">AI digest{camps.length > 0 ? ` · ${camps.length} camps` : ""}</p>
+            <p className="ai-text" style={{ margin: "4px 0 0" }}>{digest!.oneLiner}</p>
             {camps.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px 14px", marginTop: 10 }}>
                 <div aria-hidden="true" style={{ display: "flex", gap: 2, width: 220, height: 6 }}>

@@ -10,6 +10,10 @@ export default function About() {
       <main id="main" className="wrap" style={{ maxWidth: 760, padding: "32px 32px 48px" }}>
         <h1 className="disp" style={{ fontSize: 32, letterSpacing: "-.02em" }}>How digests are made</h1>
         <p>HN Digest lists the Hacker News Top, New and Best stories in HN order. For each story we read the article and the comment thread and ask an AI model to write a short digest.</p>
+        <div className="ai-card" style={{ margin: "20px 0" }}>
+          <p className="ai-kicker">AI digest</p>
+          <p className="ai-text" style={{ margin: "4px 0 0" }}>Anything the model wrote sits in a green card like this one, set in a serif, so you can tell it apart from the story and the comments.</p>
+        </div>
         <h2 className="disp">What the model reads</h2>
         <p>The article text, extracted from the page, and up to 150 comments, taken from the top of the thread downwards to four replies deep, each cut to 800 characters. The full comment thread is still shown on the story page, as written.</p>
         <h2 className="disp">The model</h2>
