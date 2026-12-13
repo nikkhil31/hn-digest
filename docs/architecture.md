@@ -1,0 +1,35 @@
+# Architecture
+
+A short tour for contributors. The code is small; start with `lib/refresh/run.ts`.
+
+## Request paths
+- **Visitors** read statically generated pages (`/`, `/new`, `/best`, `/s/[id]`, `/about`). Pages revalidate every 5 minutes and are also revalidated at the end of each refresh. Visitors never trigger HN, article or AI calls.
+- **`/api/refresh`** (GET or POST, `Authorization: Bearer $REFRESH_SECRET`) runs one refresh. Called every 30 minutes by `.github/workflows/refresh.yml`. Returns 401 without the secret, 409 if another run is in progress, 500 if the secret is shorter than 32 characters or `GEMINI_API_KEY` is missing.
+- **`/api/health`** returns the last good run and today's AI call count. Cached at the CDN for 60 seconds.
+
+## One refresh (`lib/refresh/run.ts`)
+1. Take the one-run lock (a row in `refresh_runs`; a unique index allows only one active run, and stale runs expire after 3 minutes).
+2. Fetch the top 30 ids of each feed from the HN Firebase API (`lib/hn/firebase.ts`), upsert stories, replace `feed_ranks`.
+3. Pick stories that need a digest (`lib/refresh/rules.ts`). The governing feed is Top, then Best, then New:
+   - no digest yet: digest it (New needs at least 5 comments);
+   - failed: retry up to 3 times;
+   - otherwise re-digest only if comments grew by more than 25%, or grew at all and the digest is older than 2 hours (12 hours for Best). Stories only in New are never re-digested.
+4. For each picked story, in priority order, while time and budget remain:
+   - fetch the comment tree from Algolia (`lib/hn/algolia.ts`) and the article (`lib/article/extract.ts`: manual redirects, public-IP checks on every hop, size cap, Readability, PDFs and paywalls marked unreadable);
+   - select up to 150 comments, breadth first, at most 4 deep, each cut to 800 characters (`lib/ai/select.ts`);
+   - ask Gemini for JSON (`lib/ai/prompt.ts`, `lib/ai/gemini.ts`), validate with zod (`lib/ai/schema.ts`), drop citations of comments that do not exist, retry once on bad JSON, stop the run on a 429;
+   - save the digest, the comments, and which comments each camp cites.
+5. Record usage after every AI call, close the run, revalidate pages.
+
+The run stops before about 50 seconds so it fits Vercel Hobby's 60-second limit. Anything left is picked up by the next run.
+
+## Budget (`lib/ai/budget.ts`)
+400 AI calls per UTC day, with soft limits per feed: Top 220, Best 60, New 100. Usage is persisted after each call, so a crash cannot overspend.
+
+## Data (`lib/db/schema.ts`)
+`stories`, `feed_ranks`, `comments`, `digests`, `comment_camps`, `refresh_runs`. Article text is **not** stored; only the AI summary is. Migrations live in `drizzle/`.
+
+## Safety
+- Article and comment text go to the model as delimited data with instructions to ignore anything inside them; output is schema-validated and citations are checked (`tests/injection.test.ts`).
+- Comment HTML is sanitised before rendering (`lib/sanitize.ts`).
+- The refresh secret is compared in constant time (`lib/auth.ts`).

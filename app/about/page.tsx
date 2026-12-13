@@ -13,12 +13,12 @@ export default function About() {
         <h2 className="disp">What the model reads</h2>
         <p>The article text, extracted from the page, and up to 150 comments, taken from the top of the thread downwards to four replies deep, each cut to 800 characters. The full comment thread is still shown on the story page, as written.</p>
         <h2 className="disp">The model</h2>
-        <p>Digests are written by Google Gemini Flash-Lite, through a free API quota. We cap the number of digests per day, so busy days may show &ldquo;Digest queued&rdquo; for a while. Top stories are digested first.</p>
+        <p>Digests are written by Google Gemini Flash-Lite, through a free API quota. We cap the number of digests per day, so busy days may show &ldquo;Digest queued&rdquo; for a while. Top stories are digested first. On this free tier, Google may use what the model reads and writes to improve its products. The model only reads public Hacker News stories, comments and the linked articles.</p>
         <h2 className="disp">Camps</h2>
         <p>Camps are groups of comments that hold a similar position. The percentage is the model&rsquo;s estimate of each group&rsquo;s share of the discussion. Every camp links to comments it cites, and we drop citations that do not exist.</p>
         <h2 className="disp">Limits</h2>
         <p>AI can be wrong, miss nuance, or misread sarcasm. Paywalled, PDF and unreadable articles are marked, and the digest then covers the discussion only. Always check the source. Lists refresh every 30 minutes.</p>
-        <p className="muted">Not affiliated with Hacker News or Y Combinator. No accounts, no cookies, no analytics.</p>
+        <p className="muted">Not affiliated with Hacker News or Y Combinator. No accounts, no cookies, no analytics. The code is open source on <a className="u" href="https://github.com/nikkhil31/hn-digest">GitHub</a>.</p>
       </main>
     </>
   );

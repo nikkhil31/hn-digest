@@ -1,0 +1,81 @@
+# Self-hosting HN Digest
+
+Run your own copy on free tiers: Vercel Hobby (site), Neon (Postgres), Google AI Studio (Gemini), GitHub Actions (the 30-minute refresh). About 20 minutes.
+
+## 1. Fork
+Fork this repository to your GitHub account.
+
+## 2. Database (Neon)
+1. Create a free project at neon.tech.
+2. Copy the **pooled** connection string. This is your `DATABASE_URL`.
+
+Any Postgres works; Neon's serverless driver is what the code uses.
+
+## 3. Gemini key
+1. Create a key in Google AI Studio (aistudio.google.com/apikey).
+2. Leave billing **off** on that Google project unless you want paid limits. With billing off, a leaked key can only use up the free quota; it cannot cost money.
+3. Read the [Gemini API terms](https://ai.google.dev/terms) before you put a site in front of the public. In short: on the free tier Google may use prompts and responses to improve its products, and the terms say apps offered to users in the EEA, Switzerland or the UK must use the paid tier. Decide what fits your situation.
+
+## 4. Refresh secret
+Generate a random secret of at least 32 characters:
+
+```sh
+openssl rand -hex 32
+```
+
+The refresh route refuses shorter secrets.
+
+## 5. Try it locally (optional)
+```sh
+npm ci
+cp .env.example .env.local   # fill in the three values
+npm run db:migrate
+npm run dev
+curl -H "Authorization: Bearer <your secret>" http://localhost:3000/api/refresh
+```
+
+The first refresh takes up to a minute and digests a batch of stories. Run it a few times to fill the front page.
+
+## 6. Deploy to Vercel
+1. Import your fork in Vercel (Next.js is detected automatically).
+2. Add `DATABASE_URL`, `GEMINI_API_KEY` and `REFRESH_SECRET` as environment variables for **Production only**. Do not give them to Preview deployments: previews build pull requests, and pull-request code should never see your keys.
+3. Keep Vercel's Git fork protection on (the default), so pull requests from other people's forks need your approval before they deploy.
+4. Run the migration once against your Neon database from your machine: `DATABASE_URL=... npm run db:migrate`.
+5. Deploy. Your site URL looks like `https://your-project.vercel.app`.
+
+Vercel Hobby is for non-commercial use. Its built-in cron runs only once a day, which is why the refresh uses GitHub Actions.
+
+## 7. Scheduled refresh (GitHub Actions)
+1. In your fork, go to **Settings → Secrets and variables → Actions** and add:
+   - `APP_URL`: your site URL, starting with `https://`, no trailing slash.
+   - `REFRESH_SECRET`: the same secret as in Vercel.
+2. Edit `.github/workflows/refresh.yml` and change `if: github.repository == 'nikkhil31/hn-digest'` to your own `owner/repo`. Without this, the job skips in forks.
+3. Go to the **Actions** tab, enable workflows (forks start with them off), open **Refresh**, and click **Run workflow** once to check it works.
+
+Things to know:
+- Scheduled runs can start several minutes late when GitHub is busy.
+- In a public repository, GitHub disables scheduled workflows after **60 days without repository activity**. Re-enable it in the Actions tab, or keep the repo active (merging Dependabot PRs counts).
+- Actions minutes on standard runners are free for public repositories.
+
+## 8. Tuning
+| What | Where |
+| --- | --- |
+| Daily AI call cap and per-feed limits | `DAILY_CAP`, `SOFT_LIMITS` in `lib/ai/budget.ts` |
+| When a digest is re-run | `lib/refresh/rules.ts` |
+| Comments sent to the model | `MAX_COMMENTS`, `MAX_DEPTH`, `MAX_CHARS` in `lib/ai/select.ts` |
+| Model id | `MODEL` in `lib/ai/gemini.ts` |
+| Refresh interval | `cron` in `.github/workflows/refresh.yml` |
+
+Keep the cap within your Gemini quota. Check current free-tier limits for your model in Google AI Studio.
+
+## 9. Troubleshooting
+| Symptom | Likely cause |
+| --- | --- |
+| Refresh returns **401** | `REFRESH_SECRET` differs between Vercel and the GitHub secret, or the header is missing. |
+| Refresh returns **500** "REFRESH_SECRET must be at least 32 characters" | Use a longer secret (step 4). |
+| Refresh returns **500** "GEMINI_API_KEY not set" | Add the key to Vercel Production env and redeploy. |
+| Refresh returns **409** | A run is already in progress. It expires after 3 minutes if it crashed. |
+| Stories show "Digest queued" for hours | Today's AI budget is used up, or Gemini returned 429. Check `/api/health`. |
+| Front page empty | No refresh has run yet. Trigger one manually. |
+| `/api/health` says database unavailable | Wrong `DATABASE_URL`, or the migration was not run. |
+| Workflow never runs on schedule | Workflows not enabled in the fork, the repository guard not updated, or the 60-day pause. |

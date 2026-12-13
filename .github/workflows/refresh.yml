@@ -12,6 +12,8 @@ concurrency:
 permissions: {}
 jobs:
   refresh:
+    # Only the main repo calls the live site. In a fork, change this to your own owner/repo.
+    if: github.repository == 'nikkhil31/hn-digest'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

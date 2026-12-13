@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { isAuthorized } from "@/lib/auth";
+import { isAuthorized, MIN_SECRET_LENGTH, secretTooShort } from "@/lib/auth";
 import { runRefresh } from "@/lib/refresh/run";
 import { fetchFeedIds, fetchItem } from "@/lib/hn/firebase";
 import { fetchComments } from "@/lib/hn/algolia";
@@ -13,6 +13,9 @@ export const dynamic = "force-dynamic";
 async function handle(req: Request) {
   if (!isAuthorized(req.headers.get("authorization"), process.env.REFRESH_SECRET)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (secretTooShort(process.env.REFRESH_SECRET)) {
+    return NextResponse.json({ error: `REFRESH_SECRET must be at least ${MIN_SECRET_LENGTH} characters` }, { status: 500 });
   }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return NextResponse.json({ error: "GEMINI_API_KEY not set" }, { status: 500 });

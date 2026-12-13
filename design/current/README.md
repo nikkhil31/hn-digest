@@ -9,7 +9,7 @@ Approved redesign, made on a Claude Design canvas on 2026-12-09. All stories, nu
 | `tokens.css` | Colour, font and dark-mode tokens, ready to use in the app. |
 | `palette/` | `contrast.py` and its output `contrast.json`: WCAG ratios for the three candidate palettes in light and dark. |
 
-The `.dc.html` files need the Design canvas runtime (`support.js`), which is not in this repo, so they do not render when opened directly. View them on the canvas: https://claude.ai/artifact/7dcAfz22t22dVoKTc18qju (private to the owner). Treat them as readable reference for markup, copy and states when building the real pages.
+The `.dc.html` files need the Design canvas runtime (`support.js`), which is not in this repo, so they do not render when opened directly. They were viewed on a private design canvas that is not public. Treat them as readable reference for markup, copy and states when building the real pages.
 
 ## Artboards
 - Desktop light: `Main` (front page), `Story` (Ask HN post), `StoryLink` (link post with article summary), `StoryLinkPaywall` (article not readable), `About`, `Newsletter` (subscribe, invalid, check inbox, expired, confirmed, unsubscribed).
