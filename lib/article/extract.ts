@@ -3,6 +3,8 @@ import { isIP } from "node:net";
 import { parseHTML } from "linkedom";
 import { Readability } from "@mozilla/readability";
 
+import { USER_AGENT } from "../http";
+
 export type ArticleResult =
   | { ok: true; title: string | null; text: string }
   | { ok: false; reason: string };
@@ -78,7 +80,7 @@ export async function fetchArticle(url: string | null | undefined, resolve: Reso
       if (!isSafeUrl(current) || !(await resolvesPublic(current, resolve))) return { ok: false, reason: "unsafe url" };
       res = await fetch(current, {
         signal,
-        headers: { "user-agent": "HNDigestBot/1.0 (+article summary)", accept: "text/html,application/xhtml+xml" },
+        headers: { "user-agent": USER_AGENT, accept: "text/html,application/xhtml+xml" },
         redirect: "manual",
       });
       const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;

@@ -136,4 +136,11 @@ describe("refresh run", () => {
     expect((await GET(new Request("http://x/api/refresh"))).status).toBe(401);
     expect((await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
   });
+
+  it("refuses to run with a secret shorter than 32 characters", async () => {
+    process.env.REFRESH_SECRET = "short-secret";
+    const res = await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer short-secret" } }));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toMatch(/at least 32/);
+  });
 });

@@ -4,7 +4,7 @@ import { cleanDigest, digestSchema } from "@/lib/ai/schema";
 import { flattenComments } from "@/lib/hn/algolia";
 import { extractFromHtml, fetchArticle, isSafeUrl, resolvesPublic } from "@/lib/article/extract";
 import { makeDigest } from "@/lib/ai/gemini";
-import { isAuthorized } from "@/lib/auth";
+import { isAuthorized, secretTooShort } from "@/lib/auth";
 import { cleanCommentHtml } from "@/lib/sanitize";
 import tree from "./fixtures/algolia-item.json";
 
@@ -75,6 +75,9 @@ describe("misc safety", () => {
     expect(isAuthorized("Bearer nope", "s3")).toBe(false);
     expect(isAuthorized(null, "s3")).toBe(false);
     expect(isAuthorized("Bearer ", "")).toBe(false);
+    expect(secretTooShort(undefined)).toBe(true);
+    expect(secretTooShort("x".repeat(31))).toBe(true);
+    expect(secretTooShort("x".repeat(32))).toBe(false);
   });
   it("ssrf guard", () => {
     expect(isSafeUrl("http://169.254.169.254/x")).toBe(false);

@@ -23,7 +23,7 @@ export function CommentTree({ comments, campOf, citedIds }: { comments: C[]; cam
               <details open={depth < 2} className="comment">
                 <summary>
                   <span className="mono">{c.author ?? "[unknown]"}</span>
-                  <span>{age(c.createdAt)}</span>
+                  <a className="muted" href={`https://news.ycombinator.com/item?id=${c.hnId}`} title="Open this comment on Hacker News">{age(c.createdAt)}</a>
                   {camp !== undefined && camp < 4 && <span className={`chip ${CAMP_CLASS[camp]}`} title={`Camp ${CAMP_LETTERS[camp]}`}>{CAMP_LETTERS[camp]}</span>}
                   {citedIds.has(c.hnId) && <span className="ailabel">cited in digest</span>}
                 </summary>
