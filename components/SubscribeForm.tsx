@@ -52,6 +52,8 @@ export function SubscribeForm({ source, compact, defaultFrequency = "daily", sub
       return;
     }
     setEmailError(null);
+    // after a failed try the widget needs a moment to produce a new token
+    if (siteKey && !fd.get("cf-turnstile-response")) return setFormError("Still checking that you are not a bot. Try again in a moment.");
     setBusy(true);
     try {
       const res = await fetch("/api/newsletter/subscribe", {
@@ -86,7 +88,7 @@ export function SubscribeForm({ source, compact, defaultFrequency = "daily", sub
         <Fieldset.Legend className="label">How often</Fieldset.Legend>
         {OPTIONS.map((o) => (
           <label key={o.value} className="radio-card">
-            <Radio.Root value={o.value} className="radio"><Radio.Indicator className="radio-dot" /></Radio.Root>
+            <Radio.Root value={o.value} className="radio" />
             {o.label}
           </label>
         ))}

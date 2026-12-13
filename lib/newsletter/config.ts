@@ -5,8 +5,12 @@ export const MIN_DAILY_STORIES = 5;
 export const ISSUE_STORIES = 10;
 /** Signups allowed per IP per hour. */
 export const SIGNUP_LIMIT_PER_HOUR = 5;
-/** Signup-form mails (welcome and confirm) allowed per day in all. Resend's free plan gives 100, shared with another project. */
-export const SIGNUP_MAIL_DAILY_CAP = 60;
+/**
+ * Daily caps on signup-form mail. Resend's free plan gives 100 a day, shared with another project.
+ * The two are separate so that confirm mails can never use up the room for new readers.
+ */
+export const WELCOME_MAILS_PER_DAY = 50;
+export const CONFIRM_MAILS_PER_DAY = 20;
 /** Confirm mails one address can be sent per day through the form. */
 export const CONFIRM_MAILS_PER_ADDRESS = 3;
 

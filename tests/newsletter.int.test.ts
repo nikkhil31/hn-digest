@@ -90,7 +90,7 @@ describe("signup", () => {
     await subscribe("a@b.com", "daily", null);
     vi.clearAllMocks();
     for (let i = 0; i < 5; i++) await subscribe("a@b.com", "weekly", null);
-    expect(resend.sendMail).toHaveBeenCalledTimes(2); // the welcome mail used the first of the three
+    expect(resend.sendMail).toHaveBeenCalledTimes(3);
   });
   it("bounced addresses are not re-added", async () => {
     await subscribe("a@b.com", "daily", null);
@@ -135,11 +135,30 @@ describe("rate limit", () => {
   });
 });
 
-describe("daily signup mail cap", () => {
-  it("refuses new signups once the cap is used up", async () => {
-    for (let i = 0; i < 60; i++) expect(await claimMail(`r${i}@b.com`)).toBe("ok");
+describe("daily signup mail caps", () => {
+  it("a full welcome cap answers the same for new and known addresses", async () => {
+    await subscribe("a@b.com", "daily", null);
+    for (let i = 0; i < 49; i++) expect(typeof await claimMail("welcome", `r${i}@b.com`)).toBe("object");
+    vi.clearAllMocks();
     await expect(subscribe("new@b.com", "daily", null)).rejects.toBeInstanceOf(SignupLimitError);
+    await expect(subscribe("a@b.com", "daily", null)).rejects.toBeInstanceOf(SignupLimitError);
     expect(resend.addContact).not.toHaveBeenCalled();
+  });
+  it("a full confirm cap is silent and does not block new readers", async () => {
+    await subscribe("a@b.com", "daily", null);
+    for (let i = 0; i < 20; i++) await claimMail("confirm", `r${i}@b.com`);
+    vi.clearAllMocks();
+    expect(await subscribe("a@b.com", "weekly", null)).toEqual({ welcomed: false, confirm: true });
+    expect(resend.sendMail).not.toHaveBeenCalled();
+    expect((await subscribe("new@b.com", "daily", null)).welcomed).toBe(true);
+  });
+  it("a failed send gives the claim back", async () => {
+    await subscribe("a@b.com", "daily", null);
+    vi.clearAllMocks();
+    vi.mocked(resend.sendMail).mockRejectedValue(new Error("down"));
+    for (let i = 0; i < 5; i++) await subscribe("a@b.com", "weekly", null);
+    expect(resend.sendMail).toHaveBeenCalledTimes(5);
+    vi.mocked(resend.sendMail).mockResolvedValue({ id: "mail-1" });
   });
 });
 

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { and, count, eq, gte, lt } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { signupAttempts } from "@/lib/db/schema";
-import { CONFIRM_MAILS_PER_ADDRESS, SIGNUP_LIMIT_PER_HOUR, SIGNUP_MAIL_DAILY_CAP } from "./config";
+import { CONFIRM_MAILS_PER_ADDRESS, CONFIRM_MAILS_PER_DAY, SIGNUP_LIMIT_PER_HOUR, WELCOME_MAILS_PER_DAY } from "./config";
 
 /** Cloudflare Turnstile check. With no secret it passes in local dev and self-hosting, and fails on Vercel production. */
 export async function turnstileOk(token: unknown, ip: string | null, fetcher: typeof fetch = fetch): Promise<boolean> {
@@ -38,19 +38,35 @@ export async function underRateLimit(ip: string, now = new Date()): Promise<bool
   return true;
 }
 
+type MailKind = "welcome" | "confirm";
+export type MailClaim = { release: () => Promise<void> };
+const DAY_CAP: Record<MailKind, number> = { welcome: WELCOME_MAILS_PER_DAY, confirm: CONFIRM_MAILS_PER_DAY };
+
+async function mailsToday(h: string, now: Date): Promise<number> {
+  const [{ n }] = await db().select({ n: count() }).from(signupAttempts)
+    .where(and(eq(signupAttempts.ipHash, h), gte(signupAttempts.at, new Date(now.getTime() - 86_400_000))));
+  return n;
+}
+
+export async function welcomeCapReached(now = new Date()): Promise<boolean> {
+  return (await mailsToday(hashIp("mail:welcome"), now)) >= WELCOME_MAILS_PER_DAY;
+}
+
 /**
- * Claim one signup-form mail. "address": this address has had enough today. "global": the day's cap is used up.
- * Reuses signup_attempts with salted hashes of keys that no IP can collide with; underRateLimit prunes old rows.
+ * Claim one signup-form mail; release it if the mail never goes out. "address": this address has had
+ * enough today. "global": the day's cap for this kind is used up. The row is written before counting,
+ * so parallel requests cannot slip past a cap. Reuses signup_attempts with salted hashes of keys no IP
+ * can collide with; underRateLimit prunes old rows.
  */
-export async function claimMail(email: string, now = new Date()): Promise<"ok" | "address" | "global"> {
-  const since = new Date(now.getTime() - 86_400_000);
-  const used = async (h: string) => (await db().select({ n: count() }).from(signupAttempts)
-    .where(and(eq(signupAttempts.ipHash, h), gte(signupAttempts.at, since))))[0].n;
-  const mine = hashIp(`mail:${email}`), all = hashIp("mail:all");
-  if ((await used(mine)) >= CONFIRM_MAILS_PER_ADDRESS) return "address";
-  if ((await used(all)) >= SIGNUP_MAIL_DAILY_CAP) return "global";
-  await db().insert(signupAttempts).values([{ ipHash: mine, at: now }, { ipHash: all, at: now }]);
-  return "ok";
+export async function claimMail(kind: MailKind, email: string, now = new Date()): Promise<MailClaim | "address" | "global"> {
+  const all = hashIp(`mail:${kind}`), mine = kind === "confirm" ? hashIp(`mail:${email}`) : null;
+  const rows = await db().insert(signupAttempts).values([all, ...(mine ? [mine] : [])].map((ipHash) => ({ ipHash, at: now }))).returning({ id: signupAttempts.id });
+  const release = async () => { await db().delete(signupAttempts).where(inArray(signupAttempts.id, rows.map((r) => r.id))); };
+  const full = mine && (await mailsToday(mine, now)) > CONFIRM_MAILS_PER_ADDRESS ? "address"
+    : (await mailsToday(all, now)) > DAY_CAP[kind] ? "global" : null;
+  if (!full) return { release };
+  await release();
+  return full;
 }
 
 export function clientIp(req: Request): string {

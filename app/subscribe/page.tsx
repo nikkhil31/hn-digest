@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const RESULTS: Record<string, string> = {
-  sent: "Check your inbox for a mail from HN Digest.",
+  sent: "Request received. If there is anything to confirm, we have emailed you.",
   invalid: "That did not look like a usable email address. Please try again.",
   check: "The bot check did not run. Signing up needs JavaScript; turn it on and try again.",
   limit: "There have been too many signups. Please try again later.",

@@ -49,6 +49,11 @@ describe("guards", () => {
       expect(await turnstileOk("tok", null, no)).toBe(false);
     } finally { delete process.env.TURNSTILE_SECRET_KEY; }
   });
+  it("confirm links expire; links without a lifetime do not", () => {
+    const s = "s".repeat(40);
+    expect(readToken(makeToken("a@b.com", "resub", s, "daily", -1), s)).toBeNull();
+    expect(readToken(makeToken("a@b.com", "resub", s, "daily", 60_000), s)).toMatchObject({ freq: "daily" });
+  });
   it("turnstile: a missing secret fails closed on Vercel production", async () => {
     delete process.env.TURNSTILE_SECRET_KEY;
     process.env.VERCEL_ENV = "production";

@@ -3,7 +3,7 @@ import { db } from "@/lib/db/client";
 import { subscribers, type Frequency } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/site";
 import { FROM, newsletterSecret, segmentId } from "./config";
-import { claimMail } from "./guards";
+import { claimMail, welcomeCapReached } from "./guards";
 import { renderConfirm, renderWelcome } from "./render";
 import { firstIssueText } from "./schedule";
 import * as resend from "./resend";
@@ -34,19 +34,28 @@ export function linksFor(email: string, freq: Frequency) {
 }
 
 export class SignupLimitError extends Error {}
+const CONFIRM_LINK_MS = 7 * 86_400_000;
 
 /** The form is public, so changing an existing address only mails that address a link; nothing changes until it is used. */
 async function sendConfirm(email: string, freq: Frequency, kind: "switch" | "resub"): Promise<void> {
-  const claim = await claimMail(email);
-  if (claim === "global") throw new SignupLimitError("daily signup mail cap reached");
-  if (claim === "address") return;
+  const claim = await claimMail("confirm", email);
+  if (typeof claim === "string") {
+    if (claim === "global") console.warn("[newsletter] daily confirm mail cap reached");
+    return; // same answer as ever, so the form reveals nothing
+  }
   const secret = newsletterSecret();
   if (!secret) throw new Error("NEWSLETTER_SECRET not set");
   const url = kind === "switch"
     ? linksFor(email, freq === "daily" ? "weekly" : "daily").switchUrl
-    : `${siteUrl()}/subscribe/confirm?t=${makeToken(email, "resub", secret, freq)}`;
+    : `${siteUrl()}/subscribe/confirm?t=${makeToken(email, "resub", secret, freq, CONFIRM_LINK_MS)}`;
   const { subject, ...mail } = renderConfirm(kind, freq, url);
-  await resend.sendMail({ from: FROM, to: email, subject, ...mail });
+  try {
+    await resend.sendMail({ from: FROM, to: email, subject, ...mail });
+  } catch (e) {
+    // only known addresses get here, so an error answer would give them away
+    console.error("[newsletter] confirm mail failed", e);
+    await claim.release();
+  }
 }
 
 /**
@@ -54,6 +63,8 @@ async function sendConfirm(email: string, freq: Frequency, kind: "switch" | "res
  * gets a confirm link instead, because anyone can type any address into the form.
  */
 export async function subscribe(email: string, freq: Frequency, source: string | null, timeZone = "UTC"): Promise<{ welcomed: boolean; confirm?: boolean }> {
+  // checked before looking the address up, so that "full" says nothing about who is subscribed
+  if (await welcomeCapReached()) throw new SignupLimitError("daily welcome mail cap reached");
   const existing = await findSubscriber(email);
   if (existing?.status === "bounced") return { welcomed: false }; // looks like success to the caller; mail to it keeps failing
   let contactId = existing?.resendContactId ?? null;
@@ -66,8 +77,14 @@ export async function subscribe(email: string, freq: Frequency, source: string |
     await sendConfirm(email, freq, "switch");
     return { welcomed: false, confirm: true };
   }
-  if ((await claimMail(email)) === "global") throw new SignupLimitError("daily signup mail cap reached");
-  contactId = await resend.addContact(email, seg(freq));
+  const claim = await claimMail("welcome", email);
+  if (typeof claim === "string") throw new SignupLimitError("daily welcome mail cap reached");
+  try {
+    contactId = await resend.addContact(email, seg(freq));
+  } catch (e) {
+    await claim.release();
+    throw e;
+  }
   const now = new Date();
   await db().insert(subscribers).values({ email, frequency: freq, status: "active", resendContactId: contactId, source, updatedAt: now })
     .onConflictDoUpdate({ target: subscribers.email, set: { frequency: freq, status: "active", resendContactId: contactId, updatedAt: now } });
@@ -78,6 +95,7 @@ export async function subscribe(email: string, freq: Frequency, source: string |
     return { welcomed: true };
   } catch (e) {
     console.error("[newsletter] welcome mail failed", e);
+    await claim.release();
     return { welcomed: false };
   }
 }
