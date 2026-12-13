@@ -44,7 +44,7 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 6. Save to Postgres with model, tokens and timestamp. Pages are statically rendered and revalidated after each run.
 7. Delete stories (and their digests) older than 7 days; their pages then show the 404 state (default).
 
-**Cron:** an external scheduler (cron-job.org or a GitHub Actions schedule) calls a protected `/api/refresh` route every 30 minutes. Vercel Cron is not used because Hobby runs it only once a day.
+**Cron:** a GitHub Actions scheduled workflow (`.github/workflows/refresh.yml`, secrets `APP_URL` and `REFRESH_SECRET`) calls a protected `/api/refresh` route every 30 minutes. Vercel Cron is not used because Hobby runs it only once a day. Caveats: GitHub scheduled runs can be delayed, and are auto-disabled after 60 days without repo activity.
 
 **Pages (first version):** front page (top 30), story page, about (how digests are made). Newsletter subscribe, confirm and unsubscribe come after the digest works. The New, Ask, Show, Best and Last 24h tabs on the canvas are design-only and not in the first version.
 
@@ -53,5 +53,5 @@ Threadwise answers "what is the argument in this thread?". HN Digest should answ
 ## Decisions
 1. Story page shows the full HN comment tree.
 2. Light or dark follows the visitor's system setting.
-3. Refresh every 30 minutes, top 30 only, triggered by an external cron (Vercel Hobby cron runs once a day).
+3. Refresh every 30 minutes, top 30 only, triggered by a GitHub Actions schedule (Vercel Hobby cron runs once a day).
 4. Working defaults, not yet confirmed: stories kept 7 days; newsletter emails carry the top 10 stories.

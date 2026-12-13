@@ -12,7 +12,7 @@ A public site that lists Hacker News stories (Top, New, Best) with an AI digest 
 `npm test` (unit and integration, in-process Postgres), `npm run typecheck`, `npm run lint`, `npm run build`, `npm run db:generate` after schema changes.
 
 ## Refresh
-`/api/refresh` needs the bearer secret and is called every 30 minutes by cron-job.org (Vercel Hobby cron is once a day). `.github/workflows/refresh-fallback.yml` is a disabled fallback. `/api/health` shows the last good run and today's AI call count.
+`/api/refresh` needs the bearer secret and is called every 30 minutes by the GitHub Actions workflow `.github/workflows/refresh.yml` (Vercel Hobby cron is once a day). It needs the repo secrets `APP_URL` and `REFRESH_SECRET`. Scheduled runs can start late, and GitHub pauses them after 60 days without repo activity; use the Actions tab to re-enable or run it manually. `/api/health` shows the last good run and today's AI call count.
 
 ## Layout
 `app/` pages and API routes, `components/`, `lib/` (db, hn, article, ai, refresh), `tests/`, `drizzle/` migrations, `design/` prototypes and tokens, `docs/` plan.

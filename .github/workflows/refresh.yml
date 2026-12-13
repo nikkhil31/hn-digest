@@ -1,0 +1,29 @@
+# Triggers the HN refresh every 30 minutes by calling the protected /api/refresh route.
+# Needs repo secrets: APP_URL (e.g. https://your-site.vercel.app, no trailing slash) and REFRESH_SECRET.
+# Note: GitHub scheduled runs can start late, and GitHub disables schedules after 60 days without repo activity.
+name: Refresh
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/refresh
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$REFRESH_SECRET" ]; then
+            echo "::error::Missing APP_URL or REFRESH_SECRET repo secret"
+            exit 1
+          fi
+          case "$APP_URL" in https://*) ;; *) echo "::error::APP_URL must start with https://"; exit 1 ;; esac
+          curl -fsS --max-time 90 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/refresh" > /dev/null
