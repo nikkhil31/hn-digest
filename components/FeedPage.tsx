@@ -23,7 +23,7 @@ export async function FeedPage({ feed }: { feed: Feed }) {
   } catch { failed = true; }
   const digested = rows.filter((r) => !!r.digest?.oneLiner).length;
   const lastRun = run?.finishedAt ?? null;
-  if (!failed && shouldKick(lastRun, new Date())) after(kickRefresh);
+  if (!failed && shouldKick(lastRun, new Date())) after(() => kickRefresh());
   return (
     <>
       <Header active={feed} lastRun={lastRun} />
