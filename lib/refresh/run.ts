@@ -29,9 +29,17 @@ async function mapLimit<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): 
   return out;
 }
 
+/** Reject if work takes longer than ms, so one stuck story cannot eat the whole function budget. */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const timer = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`${what} timed out after ${ms}ms`)), ms); });
+  return Promise.race([p, timer]).finally(() => clearTimeout(t));
+}
+
 export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): Promise<RunSummary> {
   const started = deps.now().getTime();
   const deadline = started + (opts.budgetMs ?? 50_000);
+  const log = (m: string) => console.log(`[refresh] +${deps.now().getTime() - started}ms ${m}`);
   const runId = await q.startRun(deps.now());
   if (runId === null) {
     return { storiesSeen: 0, digestsMade: 0, aiCalls: 0, errors: ["another refresh run is in progress"], ok: false, skipped: true };
@@ -53,6 +61,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
       catch (e) { errors.push(`feed ${feed}: ${msg(e)}`); }
     }
     okFeeds = PRIORITY.filter((f) => feedIds[f]);
+    log(`feeds ok: ${okFeeds.join(",") || "none"}`);
     const feedsOf = new Map<number, Feed[]>();
     const rankOf = new Map<string, number>();
     for (const f of okFeeds) feedIds[f]!.forEach((id, i) => {
@@ -65,6 +74,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
     })).filter((i): i is HnItem => !!i && i.type === "story" && !i.dead && !i.deleted && !!i.title);
     const itemById = new Map(items.map((i) => [i.id, i]));
     storiesSeen = items.length;
+    log(`fetched ${items.length} items`);
 
     if (items.length) {
       await q.upsertStories(items.map((i) => ({
@@ -82,6 +92,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
         return PRIORITY.indexOf(fa) - PRIORITY.indexOf(fb) || rankOf.get(`${fa}:${a.item.id}`)! - rankOf.get(`${fb}:${b.item.id}`)!;
       });
     const existing = await q.digestsFor(candidates.map((c) => c.item.id));
+    log(`stories saved, ${candidates.length} candidates`);
 
     for (const { item, feeds } of candidates) {
       if (deps.now().getTime() > deadline) break;
@@ -91,10 +102,13 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
       if (!needsDigest({ feeds, commentCount, existing: ex, now: deps.now() })) continue;
       if (!canSpend(feed, usage)) continue;
       try {
-        const [comments, article] = await Promise.all([
+        log(`story ${item.id} start`);
+        const remaining = Math.max(2_000, deadline + 6_000 - deps.now().getTime());
+        const [comments, article] = await withTimeout(Promise.all([
           commentCount > 0 ? deps.fetchComments(item.id) : Promise.resolve([] as FlatComment[]),
           deps.fetchArticle(item.url),
-        ]);
+        ]), Math.min(15_000, remaining), "comments/article fetch");
+        log(`story ${item.id} fetched`);
         if (comments.length) {
           await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
         }
@@ -105,7 +119,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
           digestsMade++;
           continue;
         }
-        const out = await makeDigest(
+        const out = await withTimeout(makeDigest(
           { title: item.title!, domain: domainOf(item.url), articleText, comments: picked, commentCount },
           deps.generate,
           {
@@ -118,7 +132,8 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
               return true;
             },
           },
-        );
+        ), Math.min(40_000, Math.max(2_000, deadline + 6_000 - deps.now().getTime())), "digest");
+        log(`story ${item.id} digested`);
         await q.saveDigest({
           storyId: item.id, status: article.ok ? "ready" : "article_unreadable",
           oneLiner: out.digest.oneLiner, articleTldr: out.digest.articleTldr, keyPoints: out.digest.keyPoints,
@@ -131,6 +146,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
       } catch (e) {
         if (e instanceof RateLimitError) { errors.push(`rate limited, stopping run`); break; }
         errors.push(`story ${item.id}: ${msg(e)}`);
+        log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
         try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
       }
     }
