@@ -15,8 +15,8 @@ export default async function WeeklyIndex() {
   const issues = await sentWeeklyIssues().catch(() => []);
   return (
     <>
-      <Header />
-      <main id="main" className="wrap" style={{ maxWidth: 760, padding: "32px 32px 48px" }}>
+      <Header active="weekly" />
+      <main id="main" className="wrap" style={{ maxWidth: 760, paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: 32, letterSpacing: "-.02em" }}>Weekly archive</h1>
         <p>The top 10 Hacker News stories of each week. <Link className="u" href="/subscribe">Get it by email</Link>.</p>
         {issues.length === 0 ? <p className="muted">No weekly issues yet.</p> : (

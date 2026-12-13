@@ -30,6 +30,6 @@ The `.dc.html` files need the Design canvas runtime (`support.js`), which is not
 ## Open assumptions (not yet confirmed)
 - Shape tags: Early = under 3 hours old or under 50 comments; Contested = long back-and-forth between camps; Wide & flat = many top-level replies, little depth.
 - "No comments yet" until a story has 10 comments.
-- Newsletter: double opt-in, daily 07:00 UTC or weekly on Sunday, top 10 stories with digests per email.
+- Newsletter: one-step signup (changes and re-subscribes are confirmed by email), daily 12:00 UTC or weekly on Sunday, shown in the reader's local time, top 10 stories with digests per email.
 - Provenance shows Gemini Flash-Lite (the chosen free model); token counts are illustrative.
 - Stories are kept for 7 days (404 copy on `States`).

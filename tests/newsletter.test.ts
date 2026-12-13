@@ -49,6 +49,12 @@ describe("guards", () => {
       expect(await turnstileOk("tok", null, no)).toBe(false);
     } finally { delete process.env.TURNSTILE_SECRET_KEY; }
   });
+  it("turnstile: a missing secret fails closed on Vercel production", async () => {
+    delete process.env.TURNSTILE_SECRET_KEY;
+    process.env.VERCEL_ENV = "production";
+    try { expect(await turnstileOk("tok", null)).toBe(false); }
+    finally { delete process.env.VERCEL_ENV; }
+  });
 });
 
 describe("signed tokens", () => {

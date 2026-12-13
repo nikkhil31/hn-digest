@@ -20,7 +20,7 @@ export async function POST(req: Request) {
       return back(`/unsubscribe?done=1&undo=${encodeURIComponent(makeToken(tok.email, "resub", secret))}`);
     }
     if (tok.action === "resub") {
-      if (!(await resubscribe(tok.email))) return back("/unsubscribe?error=1");
+      if (!(await resubscribe(tok.email, tok.freq))) return back("/unsubscribe?error=1");
       return back("/unsubscribe?back=1");
     }
     if (!tok.freq || !(await switchFrequency(tok.email, tok.freq))) return back("/subscribe/switch?error=1");

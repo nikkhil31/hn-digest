@@ -14,7 +14,7 @@ export default function About() {
   return (
     <>
       <Header />
-      <main id="main" className="wrap" style={{ maxWidth: 760, padding: "32px 32px 48px" }}>
+      <main id="main" className="wrap" style={{ maxWidth: 760, paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: 32, letterSpacing: "-.02em" }}>How digests are made</h1>
         <p>HN Digest lists the Hacker News Top, New and Best stories in HN order. For each story we read the article and the comment thread and ask an AI model to write a short digest.</p>
         <div className="ai-card" style={{ margin: "20px 0" }}>
@@ -30,7 +30,7 @@ export default function About() {
         <h2 className="disp">Limits</h2>
         <p>AI can be wrong, miss nuance, or misread sarcasm. Paywalled, PDF and unreadable articles are marked, and the digest then covers the discussion only. Always check the source. Lists refresh every 30 minutes.</p>
         <h2 className="disp" id="privacy">Email newsletter and privacy</h2>
-        <p>If you subscribe to the email digest, we store your email address, whether you chose daily or weekly, the page you signed up on, and the time. Mail is sent through Resend. We use no tracking pixels and no link tracking, so we cannot tell whether you opened an issue. Signup is protected by Cloudflare Turnstile, and we keep a salted hash of your IP address for up to a day to limit abuse. Every issue has a one-click unsubscribe. To have your address removed from our database and Resend, email the sender address of any issue.</p>
+        <p>If you subscribe to the email digest, we store your email address, whether you chose daily or weekly, the page you signed up on, and the time. Mail is sent through Resend. We use no tracking pixels and no link tracking, so we cannot tell whether you opened an issue. Signup is protected by Cloudflare Turnstile, and we keep salted hashes of your IP address and email address for up to a day to limit abuse. Every issue has a one-click unsubscribe. To have your address removed from our database and Resend, email the sender address of any issue.</p>
         <p className="muted">HN Digest (hndigest.app) is an unofficial, independent project. It is not affiliated with, endorsed by, or sponsored by Y Combinator or Hacker News. Story titles and comments belong to their authors, and every story links back to its Hacker News page. No accounts, no cookies, no analytics. The code is open source on <a className="u" href={REPO_URL}>GitHub</a>.</p>
       </main>
     </>

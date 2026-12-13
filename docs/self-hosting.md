@@ -75,7 +75,7 @@ Keep the cap within your Gemini quota. Check current free-tier limits for your m
 Without these settings the signup form answers "not set up yet" and nothing else changes.
 1. Create a [Resend](https://resend.com) account, add your domain and publish the DNS records it shows (DKIM, SPF and MX on a sending subdomain). Add a DMARC TXT record at `_dmarc.<domain>`, starting at `p=none`.
 2. In Resend turn open and click tracking off, and create three segments: Daily, Weekly and Test.
-3. Create a Cloudflare Turnstile widget for your domain (optional but recommended).
+3. Create a Cloudflare Turnstile widget for your domain. It is required on Vercel production, where signups are refused without `TURNSTILE_SECRET_KEY`; elsewhere it is optional but recommended.
 4. Set the variables in `.env.example` under "Email newsletter" in Vercel Production, and change the sender in `lib/newsletter/config.ts`.
 5. Add a Resend webhook for `email.bounced`, `email.complained`, `contact.updated` and `contact.deleted` pointing at `/api/newsletter/webhook`.
 6. Schedule `GET /api/newsletter?kind=daily` at 12:00 UTC and `?kind=weekly` on Sundays at 12:00 UTC with header `Authorization: Bearer $NEWSLETTER_SECRET`. `vercel.json` has a backup for both (Hobby crons can run up to an hour late).

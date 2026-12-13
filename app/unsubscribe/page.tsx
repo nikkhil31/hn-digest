@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Header } from "@/components/Header";
 import { newsletterSecret } from "@/lib/newsletter/config";
 import { readToken } from "@/lib/newsletter/token";
@@ -12,7 +13,7 @@ export default async function Unsubscribe({ searchParams }: { searchParams: Prom
   return (
     <>
       <Header />
-      <main id="main" className="wrap" style={{ maxWidth: 560, padding: "32px 32px 48px" }}>
+      <main id="main" className="wrap" style={{ maxWidth: 560, paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: 28 }}>Unsubscribe</h1>
         {sp.done ? (
           <>
@@ -33,6 +34,7 @@ export default async function Unsubscribe({ searchParams }: { searchParams: Prom
               <button className="btn" type="submit">Unsubscribe</button>
             </form>
           ) : <p role="alert">That link is not valid.</p>}
+        {(!sp.t || sp.done) && <p className="end-links"><Link href="/">Top stories</Link><Link href="/weekly">Weekly archive</Link><Link href="/subscribe">Subscribe</Link></p>}
       </main>
     </>
   );

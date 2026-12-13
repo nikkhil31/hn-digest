@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { signupAttempts } from "@/lib/db/schema";
-import { SIGNUP_LIMIT_PER_HOUR } from "./config";
+import { CONFIRM_MAILS_PER_ADDRESS, SIGNUP_LIMIT_PER_HOUR, SIGNUP_MAIL_DAILY_CAP } from "./config";
 
-/** Cloudflare Turnstile check. With no secret configured (local dev, self-hosting) it passes. */
+/** Cloudflare Turnstile check. With no secret it passes in local dev and self-hosting, and fails on Vercel production. */
 export async function turnstileOk(token: unknown, ip: string | null, fetcher: typeof fetch = fetch): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
+  if (!secret) return process.env.VERCEL_ENV !== "production";
   if (typeof token !== "string" || !token) return false;
   try {
     const body = new URLSearchParams({ secret, response: token });
@@ -36,6 +36,21 @@ export async function underRateLimit(ip: string, now = new Date()): Promise<bool
   if (n >= SIGNUP_LIMIT_PER_HOUR) return false;
   await db().insert(signupAttempts).values({ ipHash: h, at: now });
   return true;
+}
+
+/**
+ * Claim one signup-form mail. "address": this address has had enough today. "global": the day's cap is used up.
+ * Reuses signup_attempts with salted hashes of keys that no IP can collide with; underRateLimit prunes old rows.
+ */
+export async function claimMail(email: string, now = new Date()): Promise<"ok" | "address" | "global"> {
+  const since = new Date(now.getTime() - 86_400_000);
+  const used = async (h: string) => (await db().select({ n: count() }).from(signupAttempts)
+    .where(and(eq(signupAttempts.ipHash, h), gte(signupAttempts.at, since))))[0].n;
+  const mine = hashIp(`mail:${email}`), all = hashIp("mail:all");
+  if ((await used(mine)) >= CONFIRM_MAILS_PER_ADDRESS) return "address";
+  if ((await used(all)) >= SIGNUP_MAIL_DAILY_CAP) return "global";
+  await db().insert(signupAttempts).values([{ ipHash: mine, at: now }, { ipHash: all, at: now }]);
+  return "ok";
 }
 
 export function clientIp(req: Request): string {

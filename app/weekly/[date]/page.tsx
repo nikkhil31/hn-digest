@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { weekRange } from "@/lib/newsletter/render";
-import { storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
+import { sentWeeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
 import { storyPath } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -31,10 +31,14 @@ export default async function WeeklyPage({ params }: { params: Promise<{ date: s
   const date = (await params).date;
   const d = await load(date);
   if (!d) notFound();
+  // neighbours are extra: a failure here must not take the issue page down
+  const dates = (await sentWeeklyIssues().catch(() => [])).map((i) => i.date).sort();
+  const at = dates.indexOf(date);
+  const prev = at > 0 ? dates[at - 1] : null, next = at >= 0 && at < dates.length - 1 ? dates[at + 1] : null;
   return (
     <>
-      <Header />
-      <main id="main" className="wrap" style={{ maxWidth: 760, padding: "32px 32px 48px" }}>
+      <Header active="weekly" />
+      <main id="main" className="wrap" style={{ maxWidth: 760, paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: 30, letterSpacing: "-.02em" }}>HN Digest weekly, {weekRange(date)}</h1>
         <p className="muted">The top 10 Hacker News stories of the week, by points. <Link className="u" href="/weekly">All weekly issues</Link></p>
         <ol style={{ padding: 0, listStyle: "none" }}>
@@ -48,6 +52,11 @@ export default async function WeeklyPage({ params }: { params: Promise<{ date: s
             </li>
           ))}
         </ol>
+        <nav className="pager" aria-label="Weekly issues">
+          {prev ? <Link href={`/weekly/${prev}`}>← {weekRange(prev)}</Link> : <span />}
+          <Link href="/weekly">All issues</Link>
+          {next ? <Link href={`/weekly/${next}`}>{weekRange(next)} →</Link> : <span />}
+        </nav>
         <div className="panel"><p style={{ marginTop: 0 }}><b>Get this in your inbox.</b></p><SubscribeForm source={`weekly-${date}`} defaultFrequency="weekly" /></div>
       </main>
     </>

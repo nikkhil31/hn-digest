@@ -2,8 +2,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { subscribers, type Frequency } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/site";
-import { FROM, firstIssueText, newsletterSecret, segmentId } from "./config";
-import { renderWelcome } from "./render";
+import { FROM, newsletterSecret, segmentId } from "./config";
+import { claimMail } from "./guards";
+import { renderConfirm, renderWelcome } from "./render";
+import { firstIssueText } from "./schedule";
 import * as resend from "./resend";
 import { makeToken } from "./token";
 
@@ -31,25 +33,46 @@ export function linksFor(email: string, freq: Frequency) {
   };
 }
 
-/** Add a reader straight away. Re-signing up is safe: it fixes the frequency and re-activates the address. */
-export async function subscribe(email: string, freq: Frequency, source: string | null): Promise<{ welcomed: boolean }> {
+export class SignupLimitError extends Error {}
+
+/** The form is public, so changing an existing address only mails that address a link; nothing changes until it is used. */
+async function sendConfirm(email: string, freq: Frequency, kind: "switch" | "resub"): Promise<void> {
+  const claim = await claimMail(email);
+  if (claim === "global") throw new SignupLimitError("daily signup mail cap reached");
+  if (claim === "address") return;
+  const secret = newsletterSecret();
+  if (!secret) throw new Error("NEWSLETTER_SECRET not set");
+  const url = kind === "switch"
+    ? linksFor(email, freq === "daily" ? "weekly" : "daily").switchUrl
+    : `${siteUrl()}/subscribe/confirm?t=${makeToken(email, "resub", secret, freq)}`;
+  const { subject, ...mail } = renderConfirm(kind, freq, url);
+  await resend.sendMail({ from: FROM, to: email, subject, ...mail });
+}
+
+/**
+ * A new address is added straight away. An existing reader changing frequency, or one who unsubscribed,
+ * gets a confirm link instead, because anyone can type any address into the form.
+ */
+export async function subscribe(email: string, freq: Frequency, source: string | null, timeZone = "UTC"): Promise<{ welcomed: boolean; confirm?: boolean }> {
   const existing = await findSubscriber(email);
   if (existing?.status === "bounced") return { welcomed: false }; // looks like success to the caller; mail to it keeps failing
   let contactId = existing?.resendContactId ?? null;
-  if (existing && existing.status === "active" && existing.frequency === freq && contactId) return { welcomed: false };
-  if (contactId && existing && existing.status === "active") {
-    await resend.removeFromSegment(contactId, seg(existing.frequency)).catch(() => {});
-    await resend.addToSegment(contactId, seg(freq));
-  } else {
-    contactId = await resend.addContact(email, seg(freq));
-    // an unsubscribed reader keeps their old segment in Resend; coming back on the other frequency must leave it
-    if (existing && existing.frequency !== freq) await resend.removeFromSegment(contactId, seg(existing.frequency)).catch(() => {});
+  if (existing?.status === "unsubscribed") {
+    await sendConfirm(email, freq, "resub");
+    return { welcomed: false, confirm: true };
   }
+  if (existing && contactId) {
+    if (existing.frequency === freq) return { welcomed: false };
+    await sendConfirm(email, freq, "switch");
+    return { welcomed: false, confirm: true };
+  }
+  if ((await claimMail(email)) === "global") throw new SignupLimitError("daily signup mail cap reached");
+  contactId = await resend.addContact(email, seg(freq));
   const now = new Date();
   await db().insert(subscribers).values({ email, frequency: freq, status: "active", resendContactId: contactId, source, updatedAt: now })
     .onConflictDoUpdate({ target: subscribers.email, set: { frequency: freq, status: "active", resendContactId: contactId, updatedAt: now } });
   const l = linksFor(email, freq);
-  const mail = renderWelcome(freq, firstIssueText(freq), l);
+  const mail = renderWelcome(freq, firstIssueText(freq, timeZone), l);
   try {
     await resend.sendMail({ from: FROM, to: email, subject: "You're subscribed to HN Digest", ...mail });
     return { welcomed: true };
@@ -78,12 +101,17 @@ export async function unsubscribe(email: string): Promise<boolean> {
   return true;
 }
 
-/** Undo an unsubscribe: back to the same frequency. */
-export async function resubscribe(email: string): Promise<boolean> {
+/** Undo an unsubscribe, on the old frequency unless the confirm link asked for another. */
+export async function resubscribe(email: string, freq?: Frequency): Promise<boolean> {
   const s = await findSubscriber(email);
   if (!s || s.status === "bounced" || !s.resendContactId) return false;
+  const next = freq ?? s.frequency;
+  if (next !== s.frequency) {
+    await resend.removeFromSegment(s.resendContactId, seg(s.frequency)).catch(() => {});
+    await resend.addToSegment(s.resendContactId, seg(next));
+  }
   await resend.setUnsubscribed(s.resendContactId, false);
-  await db().update(subscribers).set({ status: "active", updatedAt: new Date() }).where(eq(subscribers.email, email));
+  await db().update(subscribers).set({ status: "active", frequency: next, updatedAt: new Date() }).where(eq(subscribers.email, email));
   return true;
 }
 
