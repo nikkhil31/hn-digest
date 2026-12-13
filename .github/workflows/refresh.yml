@@ -1,7 +1,9 @@
 # Triggers the HN refresh every 30 minutes by calling the protected /api/refresh route.
 # Needs repo secrets: APP_URL (e.g. https://your-site.vercel.app, no trailing slash) and REFRESH_SECRET.
 # Runs at :07 and :37 because GitHub drops or delays jobs on the busy :00 and :30 marks.
-# Note: GitHub scheduled runs can start late, and GitHub disables schedules after 60 days without repo activity.
+# Note: GitHub scheduled runs can start late or not at all, and GitHub disables schedules after 60 days without repo activity.
+# Backups: a visit to a feed page whose last good run is over 40 minutes old calls /api/refresh (lib/refresh/kick.ts),
+# and vercel.json runs a daily Vercel cron. An external cron (e.g. cron-job.org) can also call the route.
 name: Refresh
 on:
   schedule:
