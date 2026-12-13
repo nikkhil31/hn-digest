@@ -1,3 +1,4 @@
+import type { KeyPoint } from "../db/schema";
 import { z } from "zod";
 
 /*
@@ -68,12 +69,27 @@ const disagreementSchema = z.object({
   b: text(300).pipe(z.string().min(1)),
 });
 
+/**
+ * A key point is a bold lead plus one sentence. Digests made before leads existed stored plain strings, and the model
+ * may still answer with one, so both shapes are accepted and kept; the UI shows a string as a plain bullet.
+ */
+const keyPointSchema = z.union([
+  z.object({ lead: text(60), text: text(300) }).transform((k): KeyPoint | null =>
+    k.lead && k.text ? { lead: k.lead.replace(/[.:;,\s]+$/, ""), text: k.text } : (k.text || k.lead || null)),
+  text(300),
+]).pipe(z.union([z.string().min(1), z.object({ lead: z.string().min(1), text: z.string().min(1) })]));
+
+/** Text of a key point, for leak checks, feeds and plain-text uses. */
+export function keyPointText(k: KeyPoint): string {
+  return typeof k === "string" ? k : `${k.lead}: ${k.text}`;
+}
+
 export const SHAPE_TAGS = ["Early", "Contested", "Wide and flat", "Steady"] as const;
 
 export const digestSchema = z.object({
   one_liner: text(220).pipe(z.string().min(1)),
   article_tldr: optText(900),
-  key_points: lenientArray(text(300).pipe(z.string().min(1)), 5),
+  key_points: lenientArray(keyPointSchema, 5),
   camps: lenientArray(campSchema, 4),
   disagreements: lenientArray(disagreementSchema, 3),
   shape_tag: z.enum(SHAPE_TAGS).catch("Steady").default("Steady"),
@@ -86,7 +102,14 @@ export const DIGEST_JSON_SCHEMA = {
   properties: {
     one_liner: { type: "string" },
     article_tldr: { type: ["string", "null"] },
-    key_points: { type: "array", items: { type: "string" }, maxItems: 5 },
+    key_points: {
+      type: "array", maxItems: 5,
+      items: {
+        type: "object",
+        properties: { lead: { type: "string" }, text: { type: "string" } },
+        required: ["lead", "text"],
+      },
+    },
     camps: {
       type: "array", maxItems: 4,
       items: {
@@ -126,7 +149,7 @@ export function extractJson(text: string): unknown {
 export function validateDigestObject(json: unknown): RawDigest {
   if (json === null || typeof json !== "object" || Array.isArray(json)) throw new Error("output is not a JSON object");
   const d = digestSchema.parse(json);
-  const all = [d.one_liner, d.article_tldr ?? "", ...d.key_points,
+  const all = [d.one_liner, d.article_tldr ?? "", ...d.key_points.map(keyPointText),
     ...d.camps.flatMap((c) => [c.title, c.summary]), ...d.disagreements.flatMap((x) => [x.topic, x.a, x.b])];
   if (all.some(looksLeaked)) throw new Error("output echoes instructions (possible injection)");
   return d;
@@ -200,7 +223,7 @@ export function parseBatch(text: string, expectedIds: number[]): Map<number, Bat
 export type CleanDigest = {
   oneLiner: string;
   articleTldr: string | null;
-  keyPoints: string[];
+  keyPoints: KeyPoint[];
   camps: { title: string; share: number; summary: string; citedCommentIds: number[] }[];
   disagreements: { topic: string; a: string; b: string }[];
   shapeTag: string;
