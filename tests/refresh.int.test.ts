@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { runRefresh, type Deps } from "@/lib/refresh/run";
-import { CALL_GAP_MS, DAILY_CAP, FIRST_DIGEST_RESERVE } from "@/lib/ai/budget";
+import { CALL_GAP_MS, DAILY_CAP, FIRST_DIGEST_RESERVE, SOFT_LIMITS } from "@/lib/ai/budget";
 import { RateLimitError, TransientAIError, parseRateLimit } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
 
@@ -161,6 +161,18 @@ describe("refresh run", () => {
     it("keeps the first-digest reserve: re-digests stop, new stories still get a digest", async () => {
       await seed();
       await db.insert(schema.refreshRuns).values({ aiCalls: DAILY_CAP - FIRST_DIGEST_RESERVE, aiCallsByFeed: { top: 100 }, startedAt: NOW, finishedAt: NOW });
+      const titles: string[] = [];
+      await runRefresh(deps({ items: two, top: [1, 2], generate: async (_s, u) => {
+        titles.push(/title="(S\d)"/.exec(u)![1]);
+        return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      } }));
+      expect(titles).toEqual(["S2"]);
+    });
+
+    it("keeps the reserve inside the Top soft limit, where the daily cap is far away", async () => {
+      await seed();
+      const used = SOFT_LIMITS.top - FIRST_DIGEST_RESERVE;
+      await db.insert(schema.refreshRuns).values({ aiCalls: used, aiCallsByFeed: { top: used }, startedAt: NOW, finishedAt: NOW });
       const titles: string[] = [];
       await runRefresh(deps({ items: two, top: [1, 2], generate: async (_s, u) => {
         titles.push(/title="(S\d)"/.exec(u)![1]);

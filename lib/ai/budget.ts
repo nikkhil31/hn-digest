@@ -26,16 +26,23 @@ export function emptyUsage(): Usage {
   return { total: 0, byFeed: { top: 0, best: 0, new: 0 } };
 }
 
-/** Calls kept back each day for first digests: re-digests cannot use them, so new stories always get one. */
+/**
+ * Calls kept back each day for first digests: re-digests cannot use them, so new stories always get one.
+ * Kept out of both the daily cap and the Top soft limit (Top re-digests share that limit with Top first digests,
+ * and with the default soft limits the total never gets near the cap, so the cap alone would never bind).
+ */
 export const FIRST_DIGEST_RESERVE = 60;
 
 /**
  * Can another AI call be spent on a story governed by `feed`? A re-digest (`redigest: true`) must leave
- * FIRST_DIGEST_RESERVE calls of the daily cap untouched.
+ * FIRST_DIGEST_RESERVE calls of the daily cap, and of the Top soft limit, untouched.
  */
 export function canSpend(feed: Feed, usage: Usage, cap = DAILY_CAP, soft = SOFT_LIMITS, redigest = false): boolean {
   if (usage.total >= cap) return false;
-  if (redigest && usage.total >= cap - FIRST_DIGEST_RESERVE) return false;
+  if (redigest) {
+    if (usage.total >= cap - FIRST_DIGEST_RESERVE) return false;
+    if (feed === "top" && usage.byFeed.top >= soft.top - FIRST_DIGEST_RESERVE) return false;
+  }
   return usage.byFeed[feed] < soft[feed];
 }
 
