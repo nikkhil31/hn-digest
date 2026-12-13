@@ -6,7 +6,7 @@ import { batchLimits, estimateTokens, planBatches } from "../ai/batch";
 import type { CleanDigest } from "../ai/schema";
 import { selectComments } from "../ai/select";
 import { canSpend, record, CALL_GAP_MS, tokenGapMs, nextDayStart, type Usage } from "../ai/budget";
-import { governingFeed, needsDigest } from "./rules";
+import { governingFeed, digestKind, type DigestKind } from "./rules";
 import * as q from "../db/queries";
 
 export type Deps = {
@@ -152,6 +152,8 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
     type Prepared = {
       item: HnItem; feed: Feed; ex: (typeof existing extends Map<number, infer V> ? V | null : never); commentCount: number;
       picked: ReturnType<typeof selectComments>; articleText: string | null; articleOk: boolean; tokens: number; domain: string | null;
+      /** A re-digest of a story that already has one: must leave the first-digest reserve alone. */
+      redigest: boolean;
     };
     let halt = false;       // stop AI work for this run (Gemini unavailable)
     let batchingOff = false; // a batch call failed in an unexpected way: one story per call for the rest of the run
@@ -170,7 +172,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
     };
 
     /** Fetch comments and article and pick what goes in the prompt. Returns null if the story needs no AI call (or failed). */
-    const prepare = async ({ item, feeds }: { item: HnItem; feeds: Feed[] }): Promise<Prepared | null> => {
+    const prepare = async ({ item, feeds, kind }: { item: HnItem; feeds: Feed[]; kind: DigestKind }): Promise<Prepared | null> => {
       const feed = governingFeed(feeds)!;
       const commentCount = item.descendants ?? 0;
       const ex = existing.get(item.id) ?? null;
@@ -190,7 +192,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
           digestsMade++;
           return null;
         }
-        return { item, feed, ex, commentCount, picked, articleText, articleOk: article.ok, tokens: estimateTokens(articleText, picked), domain: domainOf(item.url) };
+        return { item, feed, ex, commentCount, picked, articleText, articleOk: article.ok, tokens: estimateTokens(articleText, picked), domain: domainOf(item.url), redigest: kind === "redigest" };
       } catch (e) {
         errors.push(`story ${item.id}: ${msg(e)}`);
         log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
@@ -235,7 +237,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
               // attempt 0 was counted and spaced above; a retry (bad JSON) is spaced and counted like any call, if the budget allows
               beforeCall: async (attempt) => {
                 if (attempt === 0) return true;
-                if (!canSpend(p.feed, usage) || deps.now().getTime() > deadline) return false;
+                if (!canSpend(p.feed, usage, undefined, undefined, p.redigest) || deps.now().getTime() > deadline) return false;
                 try { await takeCallSlot(p.feed, ctl.signal, p.tokens); } catch (e) { if (e instanceof PausedError) return false; throw e; }
                 return true;
               },
@@ -307,8 +309,14 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
       for (const p of redo) { if (stop()) return; await digestSingle(p); }
     };
 
-    const eligible = candidates.filter(({ item, feeds }) =>
-      needsDigest({ feeds, commentCount: item.descendants ?? 0, existing: existing.get(item.id) ?? null, now: deps.now() }));
+    // Queue order: first digests of Top stories, then failed stories with retries left, then first digests of Best/New,
+    // then re-digests (Top before the rest). Within each group the order is feed priority, then rank.
+    const queueRank = (kind: DigestKind, feeds: Feed[]) =>
+      kind === "first" ? (governingFeed(feeds) === "top" ? 0 : 2) : kind === "retry" ? 1 : 3;
+    const eligible = candidates
+      .map((c) => ({ ...c, kind: digestKind({ feeds: c.feeds, commentCount: c.item.descendants ?? 0, existing: existing.get(c.item.id) ?? null, now: deps.now() }) }))
+      .filter((c) => c.kind !== null)
+      .sort((a, b) => queueRank(a.kind, a.feeds) - queueRank(b.kind, b.feeds));
     const limits = batchLimits();
     let next = 0;
     while (next < eligible.length && !stop()) {
@@ -316,13 +324,13 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
       const window: typeof eligible = [];
       while (next < eligible.length && window.length < limits.maxStories * 2) {
         const c = eligible[next++];
-        if (canSpend(governingFeed(c.feeds)!, usage)) window.push(c);
+        if (canSpend(governingFeed(c.feeds)!, usage, undefined, undefined, c.kind === "redigest")) window.push(c);
       }
       const prepared = (await mapLimit(window, 4, prepare)).filter((x): x is Prepared => !!x);
       const groups = planBatches(prepared.map((p) => ({ ...p, id: p.item.id })), limits);
       for (const g of groups) {
         if (stop()) break;
-        if (!canSpend(g[0].feed, usage)) continue;
+        if (!canSpend(g[0].feed, usage, undefined, undefined, g.every((p) => p.redigest))) continue;
         if (g.length === 1 || batchingOff) { for (const p of g) { if (stop()) break; await digestSingle(p); } }
         else await digestBatch(g);
       }

@@ -26,9 +26,16 @@ export function emptyUsage(): Usage {
   return { total: 0, byFeed: { top: 0, best: 0, new: 0 } };
 }
 
-/** Can another AI call be spent on a story governed by `feed`? */
-export function canSpend(feed: Feed, usage: Usage, cap = DAILY_CAP, soft = SOFT_LIMITS): boolean {
+/** Calls kept back each day for first digests: re-digests cannot use them, so new stories always get one. */
+export const FIRST_DIGEST_RESERVE = 60;
+
+/**
+ * Can another AI call be spent on a story governed by `feed`? A re-digest (`redigest: true`) must leave
+ * FIRST_DIGEST_RESERVE calls of the daily cap untouched.
+ */
+export function canSpend(feed: Feed, usage: Usage, cap = DAILY_CAP, soft = SOFT_LIMITS, redigest = false): boolean {
   if (usage.total >= cap) return false;
+  if (redigest && usage.total >= cap - FIRST_DIGEST_RESERVE) return false;
   return usage.byFeed[feed] < soft[feed];
 }
 

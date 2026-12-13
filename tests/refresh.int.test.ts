@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { runRefresh, type Deps } from "@/lib/refresh/run";
-import { CALL_GAP_MS, DAILY_CAP } from "@/lib/ai/budget";
+import { CALL_GAP_MS, DAILY_CAP, FIRST_DIGEST_RESERVE } from "@/lib/ai/budget";
 import { RateLimitError, TransientAIError, parseRateLimit } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
 
@@ -134,6 +134,40 @@ describe("refresh run", () => {
     expect(calls).toBe(0);
     expect(r.paused).toBe("deadline");
     expect(await db.select().from(schema.digests)).toHaveLength(0); // no story marked failed
+  });
+
+  describe("queue order and first-digest reserve", () => {
+    /** Story 1 already has a 2h-old digest and has grown a lot (a re-digest); story 2 has never been digested. */
+    const seed = async () => {
+      await db.insert(schema.stories).values([
+        { hnId: 1, title: "S1", createdAt: NOW }, { hnId: 2, title: "S2", createdAt: NOW },
+      ]);
+      await db.insert(schema.digests).values({
+        storyId: 1, status: "ready", oneLiner: "old", commentCountAtDigest: 2, createdAt: new Date(NOW.getTime() - 2 * 3_600_000),
+      });
+    };
+    const two = { 1: item(1, { descendants: 50 }), 2: item(2, { descendants: 6 }) };
+
+    it("digests a new Top story before re-digesting a hot one", async () => {
+      await seed();
+      const titles: string[] = [];
+      await runRefresh(deps({ items: two, top: [1, 2], generate: async (_s, u) => {
+        titles.push(/title="(S\d)"/.exec(u)![1]);
+        return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      } }));
+      expect(titles).toEqual(["S2", "S1"]);
+    });
+
+    it("keeps the first-digest reserve: re-digests stop, new stories still get a digest", async () => {
+      await seed();
+      await db.insert(schema.refreshRuns).values({ aiCalls: DAILY_CAP - FIRST_DIGEST_RESERVE, aiCallsByFeed: { top: 100 }, startedAt: NOW, finishedAt: NOW });
+      const titles: string[] = [];
+      await runRefresh(deps({ items: two, top: [1, 2], generate: async (_s, u) => {
+        titles.push(/title="(S\d)"/.exec(u)![1]);
+        return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      } }));
+      expect(titles).toEqual(["S2"]);
+    });
   });
 
   describe("batching", () => {
