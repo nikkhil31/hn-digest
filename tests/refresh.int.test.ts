@@ -13,6 +13,8 @@ import { GET } from "@/app/api/refresh/route";
 // after() only works inside a request; capture its callbacks so tests can run them
 const afterTasks: Array<() => Promise<void>> = [];
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => Promise<void>) => { afterTasks.push(fn); } }));
+// the route's real network dependencies: fail fast instead of calling HN or Gemini
+vi.mock("@/lib/hn/firebase", async (orig) => ({ ...(await orig<typeof import("@/lib/hn/firebase")>()), fetchFeedIds: async () => { throw new Error("offline"); }, fetchItem: async () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -385,7 +387,7 @@ describe("refresh run", () => {
 
     it("releases the lock when the background run throws", async () => {
       await call();
-      await afterTasks[0](); // fetches fail (no network mocked) or finish; either way the run must be closed
+      await afterTasks[0](); // feed fetch is mocked to fail; the run must still be closed
       const rows = await db.select().from(schema.refreshRuns);
       expect(rows.every((r) => r.finishedAt !== null)).toBe(true);
     });
