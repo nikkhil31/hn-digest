@@ -1,14 +1,15 @@
 import Link from "next/link";
 import type { DigestRow, StoryRow as Story } from "@/lib/db/queries";
+import type { Activity as ActivityT } from "@/lib/db/queries";
+import { ThreadShape } from "@/components/ThreadShape";
 import { age, CAMP_CLASS, CAMP_LETTERS } from "@/lib/format";
 
-type Activity = { bins: number[]; maxDepth: number; total: number } | undefined;
+type Activity = ActivityT | undefined;
 
 export function StoryRow({ story, digest, rank, activity }: { story: Story; digest: DigestRow | null; rank: number; activity: Activity }) {
   const href = `/s/${story.hnId}`;
   const camps = digest?.status === "ready" || digest?.status === "article_unreadable" ? digest.camps ?? [] : [];
   const ready = !!digest?.oneLiner;
-  const max = activity ? Math.max(...activity.bins, 1) : 1;
   return (
     <li className="row">
       <div className="mono" style={{ textAlign: "right", fontSize: 18, fontWeight: 500, lineHeight: "25px" }}>{rank}</div>
@@ -53,16 +54,7 @@ export function StoryRow({ story, digest, rank, activity }: { story: Story; dige
       </div>
       <div className="shape">
         {activity && digest?.shapeTag ? (
-          <>
-            <p className="mono muted" style={{ margin: "0 0 6px", fontSize: 11.5 }}>Thread shape</p>
-            <div aria-hidden="true" style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 32 }}>
-              {activity.bins.map((n, i) => <span key={i} className="bar" style={{ height: Math.max(2, Math.round((n / max) * 32)) }} />)}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-              <span className="tag">{digest.shapeTag}</span>
-              <span className="mono muted" style={{ fontSize: 12 }}>depth {activity.maxDepth}</span>
-            </div>
-          </>
+          <ThreadShape activity={activity} postedAt={story.createdAt} tag={digest.shapeTag} />
         ) : null}
       </div>
     </li>

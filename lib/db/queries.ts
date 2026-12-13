@@ -116,18 +116,24 @@ export async function digestedCount(feed: Feed) {
   return { total: rows.length, digested: rows.filter((r) => !!r.digest?.oneLiner).length };
 }
 
+export type Activity = { bins: number[]; maxDepth: number; total: number; first: number; last: number };
+
+/** Comment volume over time in 12 equal buckets between the first and last comment. Depth is 1 for top-level only. */
+export function shapeOf(cs: { t: number; d: number }[]): Activity | null {
+  if (!cs.length) return null;
+  const first = Math.min(...cs.map((c) => c.t)), last = Math.max(...cs.map((c) => c.t));
+  const bins = new Array(12).fill(0);
+  for (const c of cs) bins[last === first ? 0 : Math.min(11, Math.floor(((c.t - first) / (last - first)) * 12))]++;
+  return { bins, maxDepth: Math.max(...cs.map((c) => c.d)) + 1, total: cs.length, first, last };
+}
+
 export async function activityFor(ids: number[]) {
-  const out = new Map<number, { bins: number[]; maxDepth: number; total: number }>();
+  const out = new Map<number, Activity>();
   if (!ids.length) return out;
   const rows = await db().select({ s: comments.storyId, t: comments.createdAt, d: comments.depth })
     .from(comments).where(inArray(comments.storyId, ids));
   const by = new Map<number, { t: number; d: number }[]>();
   for (const r of rows) (by.get(r.s) ?? by.set(r.s, []).get(r.s)!).push({ t: r.t.getTime(), d: r.d });
-  for (const [id, cs] of by) {
-    const min = Math.min(...cs.map((c) => c.t)), max = Math.max(...cs.map((c) => c.t));
-    const bins = new Array(12).fill(0);
-    for (const c of cs) bins[max === min ? 0 : Math.min(11, Math.floor(((c.t - min) / (max - min)) * 12))]++;
-    out.set(id, { bins, maxDepth: Math.max(...cs.map((c) => c.d)) + 1, total: cs.length });
-  }
+  for (const [id, cs] of by) { const a = shapeOf(cs); if (a) out.set(id, a); }
   return out;
 }
