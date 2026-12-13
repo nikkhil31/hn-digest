@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { storyPage, storyLinks, lastGoodRun, shapeOf } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
@@ -78,6 +79,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />}
       <Header lastRun={run?.finishedAt ?? null} />
       <main id="main" className="wrap" style={{ paddingTop: 32, paddingBottom: 48 }}>
+        <p className="back"><Link href="/">← Top stories</Link></p>
         <h1 className="disp" style={{ margin: 0, fontSize: 30, lineHeight: 1.2, letterSpacing: "-.02em" }}>{story.title}</h1>
         <p className="stats mono" style={{ margin: "10px 0 0" }}>
           <span>{story.points} points</span><span>{story.commentCount} comments</span>

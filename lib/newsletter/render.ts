@@ -86,3 +86,19 @@ export function renderWelcome(freq: Frequency, whenText: string, links: { site: 
   const text = `You're subscribed to the ${freq} HN Digest: the top 10 Hacker News stories, each with an AI summary.\n\nYour first issue arrives ${whenText}.\n\nSwitch to ${other}: ${links.switchUrl}\nUnsubscribe: ${links.unsubUrl}\n\nWe store only your email, your choice, and when and where you signed up. No tracking pixels.`;
   return { html, text };
 }
+
+export function renderConfirm(kind: "switch" | "resub", freq: Frequency, url: string): { subject: string; html: string; text: string } {
+  const subject = kind === "switch" ? `Confirm: switch HN Digest to ${freq}` : "Confirm: restart HN Digest";
+  const lead = kind === "switch"
+    ? `Someone, probably you, asked to move this address to the ${freq} digest.`
+    : `Someone, probably you, asked to start the ${freq} digest again for this address.`;
+  const action = kind === "switch" ? `Switch to ${freq}` : "Yes, subscribe me again";
+  const ignore = "If it was not you, ignore this mail. Nothing changes.";
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:${C.bg};font-family:Inter,Arial,sans-serif;color:${C.ink}"><div style="max-width:560px;margin:24px auto;background:${C.card};border-radius:12px;padding:24px">
+<div style="font-weight:700;font-size:20px">HN Digest</div>
+<p style="font-size:15px;line-height:1.6">${lead}</p>
+<p style="font-size:15px;line-height:1.6"><a href="${url}" style="color:${C.accent};font-weight:600">${action}</a></p>
+<p style="font-size:14px;line-height:1.6;color:${C.muted}">${ignore}</p>
+</div></body></html>`;
+  return { subject, html, text: `${lead}\n\n${action}: ${url}\n\n${ignore}` };
+}

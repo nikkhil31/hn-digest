@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Inter, Inter_Tight, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
-import { SubscribeForm } from "@/components/SubscribeForm";
-import { REPO_URL, SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
 
 // Self-hosted at build time by next/font, so visitors' browsers never call Google Fonts.
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" });
@@ -33,22 +32,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <a href="#main" className="sr-skip" style={{ position: "absolute", left: -9999 }}>Skip to content</a>
+        <a href="#main" className="sr-skip">Skip to content</a>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(websiteLd) }} />
         {children}
-        <div className="wrap">
-          <footer className="site">
-            <div style={{ flexBasis: "100%", maxWidth: 560 }}>
-              <p style={{ margin: "0 0 8px", color: "var(--ink)", fontWeight: 600 }}>Get HN Digest by email</p>
-              <SubscribeForm source="footer" compact />
-            </div>
-            <p style={{ margin: 0, marginRight: "auto", maxWidth: 720 }}>
-              Digests are machine-written from the article and the comments, and can be wrong. Check the source. An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
-            </p>
-            <Link className="u" href="/about" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>How digests are made</Link>
-            <a className="u" href={REPO_URL} rel="noopener" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>Source on GitHub</a>
-          </footer>
-        </div>
+        <SiteFooter />
       </body>
     </html>
   );

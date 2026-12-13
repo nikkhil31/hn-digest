@@ -17,9 +17,9 @@ vi.mock("@/lib/newsletter/resend", () => ({
 }));
 
 import * as resend from "@/lib/newsletter/resend";
-import { underRateLimit } from "@/lib/newsletter/guards";
+import { claimMail, underRateLimit } from "@/lib/newsletter/guards";
 import { claimIssue, sendIssue } from "@/lib/newsletter/issue";
-import { applyWebhook, resubscribe, subscribe, switchFrequency, unsubscribe, findSubscriber } from "@/lib/newsletter/subscribers";
+import { applyWebhook, resubscribe, SignupLimitError, subscribe, switchFrequency, unsubscribe, findSubscriber } from "@/lib/newsletter/subscribers";
 import { topStories, weeklyIssue } from "@/lib/newsletter/stories";
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -59,26 +59,38 @@ describe("signup", () => {
     expect(resend.addContact).not.toHaveBeenCalled();
     expect(resend.sendMail).not.toHaveBeenCalled();
   });
-  it("signing up with the other frequency moves segments", async () => {
+  it("asking for the other frequency only mails a confirm link", async () => {
     await subscribe("a@b.com", "daily", null);
-    await subscribe("a@b.com", "weekly", null);
-    expect(resend.removeFromSegment).toHaveBeenCalledWith("contact-1", "seg-daily");
-    expect(resend.addToSegment).toHaveBeenCalledWith("contact-1", "seg-weekly");
-    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
+    vi.clearAllMocks();
+    expect(await subscribe("a@b.com", "weekly", null)).toEqual({ welcomed: false, confirm: true });
+    expect(resend.addToSegment).not.toHaveBeenCalled();
+    expect((await findSubscriber("a@b.com"))!.frequency).toBe("daily");
+    expect(vi.mocked(resend.sendMail).mock.calls[0][0].text).toContain("/subscribe/switch?t=");
   });
   it("a failed welcome mail does not undo the signup", async () => {
     vi.mocked(resend.sendMail).mockRejectedValueOnce(new Error("boom"));
     expect((await subscribe("a@b.com", "daily", null)).welcomed).toBe(false);
     expect((await findSubscriber("a@b.com"))!.status).toBe("active");
   });
-  it("coming back on the other frequency after unsubscribing leaves the old segment", async () => {
+  it("an unsubscribed address stays off until the confirm link is used", async () => {
     await subscribe("a@b.com", "daily", null);
     await unsubscribe("a@b.com");
     vi.clearAllMocks();
-    await subscribe("a@b.com", "weekly", null);
-    expect(resend.addContact).toHaveBeenCalledWith("a@b.com", "seg-weekly");
+    expect(await subscribe("a@b.com", "weekly", null)).toEqual({ welcomed: false, confirm: true });
+    expect(resend.addContact).not.toHaveBeenCalled();
+    expect((await findSubscriber("a@b.com"))!.status).toBe("unsubscribed");
+    expect(vi.mocked(resend.sendMail).mock.calls[0][0].text).toContain("/subscribe/confirm?t=");
+
+    expect(await resubscribe("a@b.com", "weekly")).toBe(true);
     expect(resend.removeFromSegment).toHaveBeenCalledWith("contact-1", "seg-daily");
-    expect((await findSubscriber("a@b.com"))!.frequency).toBe("weekly");
+    expect(resend.addToSegment).toHaveBeenCalledWith("contact-1", "seg-weekly");
+    expect(await findSubscriber("a@b.com")).toMatchObject({ status: "active", frequency: "weekly" });
+  });
+  it("stops mailing one address after 3 confirm mails a day", async () => {
+    await subscribe("a@b.com", "daily", null);
+    vi.clearAllMocks();
+    for (let i = 0; i < 5; i++) await subscribe("a@b.com", "weekly", null);
+    expect(resend.sendMail).toHaveBeenCalledTimes(3);
   });
   it("bounced addresses are not re-added", async () => {
     await subscribe("a@b.com", "daily", null);
@@ -120,6 +132,33 @@ describe("rate limit", () => {
     expect(await underRateLimit("1.1.1.1", NOW)).toBe(false);
     expect(await underRateLimit("2.2.2.2", NOW)).toBe(true);
     expect(await underRateLimit("1.1.1.1", new Date(NOW.getTime() + 61 * 60_000))).toBe(true);
+  });
+});
+
+describe("daily signup mail caps", () => {
+  it("a full welcome cap answers the same for new and known addresses", async () => {
+    await subscribe("a@b.com", "daily", null);
+    for (let i = 0; i < 49; i++) expect(typeof await claimMail("welcome", `r${i}@b.com`)).toBe("object");
+    vi.clearAllMocks();
+    await expect(subscribe("new@b.com", "daily", null)).rejects.toBeInstanceOf(SignupLimitError);
+    await expect(subscribe("a@b.com", "daily", null)).rejects.toBeInstanceOf(SignupLimitError);
+    expect(resend.addContact).not.toHaveBeenCalled();
+  });
+  it("a full confirm cap is silent and does not block new readers", async () => {
+    await subscribe("a@b.com", "daily", null);
+    for (let i = 0; i < 20; i++) await claimMail("confirm", `r${i}@b.com`);
+    vi.clearAllMocks();
+    expect(await subscribe("a@b.com", "weekly", null)).toEqual({ welcomed: false, confirm: true });
+    expect(resend.sendMail).not.toHaveBeenCalled();
+    expect((await subscribe("new@b.com", "daily", null)).welcomed).toBe(true);
+  });
+  it("a failed send gives the claim back", async () => {
+    await subscribe("a@b.com", "daily", null);
+    vi.clearAllMocks();
+    vi.mocked(resend.sendMail).mockRejectedValue(new Error("down"));
+    for (let i = 0; i < 5; i++) await subscribe("a@b.com", "weekly", null);
+    expect(resend.sendMail).toHaveBeenCalledTimes(5);
+    vi.mocked(resend.sendMail).mockResolvedValue({ id: "mail-1" });
   });
 });
 

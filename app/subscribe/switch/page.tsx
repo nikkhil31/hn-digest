@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Header } from "@/components/Header";
 import { newsletterSecret } from "@/lib/newsletter/config";
 import { readToken } from "@/lib/newsletter/token";
@@ -12,7 +13,7 @@ export default async function Switch({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <Header />
-      <main id="main" className="wrap" style={{ maxWidth: 560, padding: "32px 32px 48px" }}>
+      <main id="main" className="wrap" style={{ maxWidth: 560, paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ fontSize: 28 }}>Switch how often you get HN Digest</h1>
         {sp.done ? <p role="status">Done. You&rsquo;ll get the <b>{sp.done}</b> digest from now on.</p>
           : sp.error ? <p role="alert">That link did not work. It may be old, or the address is no longer subscribed. <a className="u" href="/subscribe">Subscribe again</a>.</p>
@@ -23,6 +24,7 @@ export default async function Switch({ searchParams }: { searchParams: Promise<{
               <button className="btn" type="submit">Switch to {tok.freq}</button>
             </form>
           ) : <p role="alert">That link is not valid. <a className="u" href="/subscribe">Subscribe again</a>.</p>}
+        {(!sp.t || sp.done) && <p className="end-links"><Link href="/">Top stories</Link><Link href="/weekly">Weekly archive</Link><Link href="/subscribe">Subscribe</Link></p>}
       </main>
     </>
   );
