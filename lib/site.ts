@@ -1,11 +1,11 @@
 export const SITE_NAME = "HN Digest";
 export const SITE_DESCRIPTION = "Hacker News stories with an AI digest of the article and where the comments split.";
 
-/** Public base URL, no trailing slash. Set NEXT_PUBLIC_SITE_URL when a custom domain is added. */
+/** Public base URL, no trailing slash. Production uses https://hndigest.app; NEXT_PUBLIC_SITE_URL overrides it (e.g. self-hosting). */
 export function siteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL
     || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")
-    || "https://hn-digest-pi.vercel.app";
+    || "https://hndigest.app";
   return raw.replace(/\/+$/, "");
 }
 
