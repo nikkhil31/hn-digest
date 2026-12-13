@@ -65,8 +65,11 @@ export async function usageToday(now = new Date()): Promise<Usage> {
   return u;
 }
 
-/** A run that has not finished after this long was killed (function timeout) and no longer holds the lock. */
-export const STALE_RUN_MS = 3 * 60_000;
+/**
+ * A run that has not finished after this long was killed (function timeout) and no longer holds the lock.
+ * Must stay above the refresh route's maxDuration (300s), or a second caller could expire a run that is still working.
+ */
+export const STALE_RUN_MS = 6 * 60_000;
 
 /**
  * Start a run, or return null if another run is still active. The partial unique index
