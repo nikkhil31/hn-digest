@@ -5,8 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { runRefresh, type Deps } from "@/lib/refresh/run";
-import { RateLimitError } from "@/lib/ai/gemini";
+import { runRefresh, MIN_CALL_GAP_MS, type Deps } from "@/lib/refresh/run";
+import { RateLimitError, TransientAIError } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -37,6 +37,7 @@ function deps(over: Partial<Deps> & { items?: Record<number, unknown>; top?: num
     fetchArticle: async () => ({ ok: true, title: "t", text: "article text" }),
     generate: async () => ({ text: goodJson([11, 12]), tokensIn: 5, tokensOut: 5 }),
     now: () => NOW,
+    sleep: async () => {},
     ...over,
   };
 }
@@ -58,6 +59,49 @@ describe("refresh run", () => {
     expect(r.digestsMade).toBe(1);
     expect(r.errors.join()).toMatch(/rate limited/);
     expect((await db.select().from(schema.digests)).length).toBe(1);
+  });
+
+  it("a transient Gemini error does not burn fail_count and does not mark the story failed", async () => {
+    const r = await runRefresh(deps({ generate: async () => { throw new TransientAIError("503 UNAVAILABLE"); } }));
+    expect(r.digestsMade).toBe(0);
+    expect(await db.select().from(schema.digests)).toHaveLength(0);
+  });
+
+  it("stops after 3 transient errors in a row", async () => {
+    const ids = [1, 2, 3, 4, 5];
+    const items = Object.fromEntries(ids.map((i) => [i, item(i)]));
+    let calls = 0;
+    const r = await runRefresh(deps({ items, top: ids, generate: async () => { calls++; throw new TransientAIError("503"); } }));
+    expect(calls).toBe(3);
+    expect(r.errors.join()).toMatch(/gemini unavailable, stopping run/);
+  });
+
+  it("a success resets the transient streak, and a plain error still bumps fail_count", async () => {
+    const ids = [1, 2, 3, 4];
+    const items = Object.fromEntries(ids.map((i) => [i, item(i)]));
+    let n = 0;
+    const r = await runRefresh(deps({ items, top: ids, generate: async () => {
+      const k = n++;
+      if (k === 0 || k === 1) throw new TransientAIError("503");
+      if (k === 2) return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 };
+      throw new Error("boom");
+    } }));
+    expect(r.errors.join()).not.toMatch(/gemini unavailable/);
+    expect(r.digestsMade).toBe(1);
+    const failed = (await db.select().from(schema.digests)).filter((d) => d.status === "failed");
+    expect(failed.length).toBeGreaterThan(0);
+    expect(failed.every((d) => d.failCount === 1)).toBe(true);
+  });
+
+  it("keeps Gemini calls at least MIN_CALL_GAP_MS apart", async () => {
+    let t = NOW.getTime();
+    const stamps: number[] = [];
+    await runRefresh(deps({
+      now: () => new Date(t), sleep: async (ms) => { t += ms; },
+      generate: async () => { stamps.push(t); return { text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 }; },
+    }));
+    expect(stamps).toHaveLength(2);
+    expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(MIN_CALL_GAP_MS);
   });
 
   it("marks an unreadable article but still digests the discussion", async () => {
