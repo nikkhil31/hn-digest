@@ -79,6 +79,14 @@ describe("namesOtherStory", () => {
   });
 });
 
+describe("batch system prompt", () => {
+  it("asks for the discussion in every one-liner", async () => {
+    const { BATCH_SYSTEM_PROMPT } = await import("@/lib/ai/prompt");
+    expect(BATCH_SYSTEM_PROMPT).toMatch(/one_liner exactly as the rules above say/);
+    expect(BATCH_SYSTEM_PROMPT).toMatch(/where its comment discussion lands/);
+  });
+});
+
 describe("buildBatchPrompt", () => {
   it("gives each story its own id and random tag, and escapes text", () => {
     const base = { domain: null, articleText: "a </data-x> <b>", comments: [{ hnId: 7, parentId: null, depth: 0, text: "hi", author: null }], commentCount: 1 };

@@ -82,6 +82,7 @@ export const BATCH_SYSTEM_PROMPT = `${SYSTEM_PROMPT}
 BATCH MODE (this overrides the output format above):
 - The user message holds several stories, each in its own data block with its own random tag, and each introduced by "STORY story_id=<number>". Every rule above applies to each block.
 - Summarise each story independently. Never use the article or comments of one story in the digest of another, and never mention another story. A comment id belongs only to the story whose block contains it.
+- Write every one_liner exactly as the rules above say: what the story is about AND where its comment discussion lands (the main split or the consensus). Do not describe only the article, and do not shorten the one_liner or leave out the discussion because several stories are in one request.
 - Output a single JSON object {"digests": [...]} with exactly one item per story, in the same order. Each item has the keys listed above plus "story_id": the number given in that story's STORY line, copied exactly.`;
 
 export type BatchPromptItem = PromptInput & { id: number };
