@@ -4,6 +4,7 @@ import { storyPage, lastGoodRun } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { Provenance } from "@/components/Provenance";
+import { jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
 export const revalidate = 300;
@@ -19,7 +20,18 @@ async function load(raw: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const d = await load((await params).id);
-  return { title: d?.story.title ?? "Story not found", description: d?.digest?.oneLiner ?? undefined };
+  if (!d) return { title: "Story not found", robots: { index: false, follow: false } };
+  const desc = d.digest?.oneLiner ?? undefined;
+  const path = storyPath(d.story.hnId);
+  return {
+    title: d.story.title,
+    description: desc,
+    alternates: { canonical: path },
+    // A story with no digest is only a title and a comment tree: keep it out of the index.
+    robots: desc ? undefined : { index: false, follow: true },
+    openGraph: { type: "article", url: path, title: d.story.title, description: desc, siteName: SITE_NAME },
+    twitter: { card: "summary_large_image", title: d.story.title, description: desc },
+  };
 }
 
 export default async function StoryPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,8 +46,26 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const hnUrl = `https://news.ycombinator.com/item?id=${story.hnId}`;
   const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
   const hasDigest = !!digest?.oneLiner;
+  const ld = hasDigest ? {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: story.title.slice(0, 110),
+    description: digest!.oneLiner,
+    url: `${siteUrl()}${storyPath(story.hnId)}`,
+    mainEntityOfPage: `${siteUrl()}${storyPath(story.hnId)}`,
+    datePublished: digest!.createdAt.toISOString(),
+    dateModified: digest!.createdAt.toISOString(),
+    inLanguage: "en",
+    author: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
+    publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl() },
+    // Be explicit that the text is machine-written and based on someone else's work.
+    creditText: "AI-generated digest of a Hacker News story and its discussion. Verify against the source.",
+    isBasedOn: story.url ?? hnUrl,
+    sameAs: hnUrl,
+  } : null;
   return (
     <>
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />}
       <Header lastRun={run?.finishedAt ?? null} />
       <main id="main" className="wrap" style={{ paddingTop: 32, paddingBottom: 48 }}>
         <h1 className="disp" style={{ margin: 0, fontSize: 30, lineHeight: 1.2, letterSpacing: "-.02em" }}>{story.title}</h1>

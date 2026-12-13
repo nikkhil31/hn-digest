@@ -131,3 +131,14 @@ export async function activityFor(ids: number[]) {
   }
   return out;
 }
+
+/** Stories that have a real digest. Only these are worth indexing: the rest are a title and a comment tree. */
+export async function digestedStories(limit = 5000) {
+  return db().select({
+    id: stories.hnId, title: stories.title, url: stories.url, createdAt: stories.createdAt,
+    lastSeenAt: stories.lastSeenAt, oneLiner: digests.oneLiner, digestAt: digests.createdAt,
+  })
+    .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
+    .where(sql`${digests.oneLiner} is not null and ${digests.status} in ('ready','article_unreadable')`)
+    .orderBy(desc(digests.createdAt)).limit(limit);
+}
