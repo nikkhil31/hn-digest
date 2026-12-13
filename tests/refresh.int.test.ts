@@ -10,6 +10,13 @@ import { CALL_GAP_MS, DAILY_CAP } from "@/lib/ai/budget";
 import { RateLimitError, TransientAIError, parseRateLimit } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
 
+// after() only works inside a request; capture its callbacks so tests can run them
+const afterTasks: Array<() => Promise<void>> = [];
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => Promise<void>) => { afterTasks.push(fn); } }));
+// the route's real network dependencies: fail fast instead of calling HN or Gemini
+vi.mock("@/lib/hn/firebase", async (orig) => ({ ...(await orig<typeof import("@/lib/hn/firebase")>()), fetchFeedIds: async () => { throw new Error("offline"); }, fetchItem: async () => null }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
 let db: ReturnType<typeof drizzle<typeof schema>>;
 
 beforeEach(async () => {
@@ -122,7 +129,7 @@ describe("refresh run", () => {
     // pre-reserve slots so the next slot lands late in the run
     await db.insert(schema.aiState).values({ id: 1, lastAiCallAt: new Date(NOW.getTime() + 40_000) }).onConflictDoUpdate({ target: schema.aiState.id, set: { lastAiCallAt: new Date(NOW.getTime() + 40_000) } });
     let calls = 0;
-    const r = await runRefresh(deps({ generate: async () => { calls++; return ok(); } }));
+    const r = await runRefresh(deps({ generate: async () => { calls++; return ok(); } }), { budgetMs: 50_000 });
     expect(calls).toBe(0);
     expect(r.paused).toBe("deadline");
     expect(await db.select().from(schema.digests)).toHaveLength(0); // no story marked failed
@@ -361,6 +368,34 @@ describe("refresh run", () => {
     vi.stubEnv("REFRESH_SECRET", "s");
     expect((await GET(new Request("http://x/api/refresh"))).status).toBe(401);
     expect((await GET(new Request("http://x/api/refresh", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
+  });
+
+  describe("background run", () => {
+    const SECRET = "s".repeat(32);
+    const call = () => GET(new Request("http://x/api/refresh", { headers: { authorization: `Bearer ${SECRET}` } }));
+    beforeEach(() => { afterTasks.length = 0; vi.stubEnv("REFRESH_SECRET", SECRET); vi.stubEnv("GEMINI_API_KEY", "k"); });
+
+    it("answers 202 right away and holds the lock until the background run ends", async () => {
+      const res = await call();
+      expect(res.status).toBe(202);
+      expect(await res.json()).toEqual({ status: "started" });
+      expect(afterTasks).toHaveLength(1);
+      const [open] = await db.select().from(schema.refreshRuns);
+      expect(open.finishedAt).toBeNull();
+      expect((await call()).status).toBe(409); // second caller sees the lock
+    });
+
+    it("releases the lock when the background run throws", async () => {
+      await call();
+      await afterTasks[0](); // feed fetch is mocked to fail; the run must still be closed
+      const rows = await db.select().from(schema.refreshRuns);
+      expect(rows.every((r) => r.finishedAt !== null)).toBe(true);
+    });
+
+    it("keeps 401 and the short-secret 500 ahead of the lock", async () => {
+      expect((await GET(new Request("http://x/api/refresh"))).status).toBe(401);
+      expect(await db.select().from(schema.refreshRuns)).toHaveLength(0);
+    });
   });
 
   it("refuses to run with a secret shorter than 32 characters", async () => {

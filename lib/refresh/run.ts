@@ -56,11 +56,18 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string, ctl?: AbortCont
   return Promise.race([p, timer]).finally(() => clearTimeout(t));
 }
 
-export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): Promise<RunSummary> {
+/** Time a run may spend before it stops starting new work. Must stay under the route's maxDuration (300s). */
+export const DEFAULT_BUDGET_MS = 240_000;
+
+/** Claim the one-run lock. Returns the run id, or null if another run is in progress. Pass the id to runRefresh. */
+export const claimRun = (now: Date) => q.startRun(now);
+export const releaseRun = (id: number) => q.releaseRun(id);
+
+export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: number | null } = {}): Promise<RunSummary> {
   const started = deps.now().getTime();
-  const deadline = started + (opts.budgetMs ?? 50_000);
+  const deadline = started + (opts.budgetMs ?? DEFAULT_BUDGET_MS);
   const log = (m: string) => console.log(`[refresh] +${deps.now().getTime() - started}ms ${m}`);
-  const runId = await q.startRun(deps.now());
+  const runId = opts.runId !== undefined ? opts.runId : await q.startRun(deps.now());
   if (runId === null) {
     return { storiesSeen: 0, digestsMade: 0, aiCalls: 0, errors: ["another refresh run is in progress"], ok: false, skipped: true };
   }
