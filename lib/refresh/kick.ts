@@ -15,14 +15,14 @@ export function shouldKick(lastRun: Date | null, now: Date, env: Record<string, 
  * Backup trigger for when the scheduled job does not fire: a visit to a stale page calls /api/refresh itself.
  * Bounded: ISR regenerates each feed path at most once per 5 minutes (after() runs on regen, not per request),
  * the route holds a one-run lock (409 if busy), and a good run stops kicks for STALE_AFTER_MIN.
- * The timeout covers a whole run so the route is never cut off by the caller dropping the connection.
+ * The route answers 202 right away and keeps working in the background, so a short timeout is enough.
  * Call it inside after() so it never delays the response.
  */
 export async function kickRefresh(fetcher: typeof fetch = fetch): Promise<void> {
   try {
     await fetcher(`${siteUrl()}/api/refresh`, {
       headers: { authorization: `Bearer ${process.env.REFRESH_SECRET}` },
-      signal: AbortSignal.timeout(65_000),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch { /* best effort */ }
 }

@@ -88,6 +88,12 @@ export async function saveRunUsage(id: number, aiCalls: number, aiCallsByFeed: R
 export async function finishRun(id: number, v: Partial<typeof refreshRuns.$inferInsert>) {
   await db().update(refreshRuns).set({ ...v, finishedAt: new Date() }).where(eq(refreshRuns.id, id));
 }
+/** Safety net: close a run that is still open (never touches one that already finished). */
+export async function releaseRun(id: number) {
+  await db().update(refreshRuns)
+    .set({ finishedAt: new Date(), ok: false, errors: ["run ended without closing itself"] })
+    .where(and(eq(refreshRuns.id, id), isNull(refreshRuns.finishedAt)));
+}
 export async function lastGoodRun() {
   const [r] = await db().select().from(refreshRuns).where(eq(refreshRuns.ok, true)).orderBy(desc(refreshRuns.finishedAt)).limit(1);
   return r ?? null;

@@ -1,13 +1,15 @@
 import { revalidatePath } from "next/cache";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { isAuthorized, MIN_SECRET_LENGTH, secretTooShort } from "@/lib/auth";
-import { runRefresh } from "@/lib/refresh/run";
+import { claimRun, releaseRun, runRefresh } from "@/lib/refresh/run";
 import { fetchFeedIds, fetchItem } from "@/lib/hn/firebase";
 import { fetchComments } from "@/lib/hn/algolia";
 import { fetchArticle } from "@/lib/article/extract";
 import { geminiGenerate } from "@/lib/ai/gemini";
 
-export const maxDuration = 60;
+// Hobby with Fluid compute allows up to 300s. The refresh runs after the 202 response, so callers with short
+// timeouts (cron-job.org waits 30s) never hang up on it.
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 async function handle(req: Request) {
@@ -21,14 +23,26 @@ async function handle(req: Request) {
   }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return NextResponse.json({ error: "GEMINI_API_KEY not set" }, { status: 500 });
-  const summary = await runRefresh({
-    fetchFeedIds, fetchItem, fetchComments, fetchArticle,
-    generate: geminiGenerate(key), now: () => new Date(),
+  // Claim the one-run lock before answering, so a busy run is a 409 and not a silent 202.
+  const runId = await claimRun(new Date());
+  if (runId === null) return NextResponse.json({ status: "skipped", error: "another refresh run is in progress" }, { status: 409 });
+  after(async () => {
+    try {
+      // runRefresh closes the run itself; the finally below covers anything thrown before it could
+      const summary = await runRefresh({
+        fetchFeedIds, fetchItem, fetchComments, fetchArticle,
+        generate: geminiGenerate(key), now: () => new Date(),
+      }, { runId });
+      console.log(`[refresh] finished ok=${summary.ok} stories=${summary.storiesSeen} digests=${summary.digestsMade}`);
+      for (const p of ["/", "/new", "/best", "/about"]) revalidatePath(p);
+      revalidatePath("/s/[id]", "page");
+    } catch (e) {
+      console.error("[refresh] run failed", e);
+    } finally {
+      await releaseRun(runId).catch(() => {});
+    }
   });
-  if (summary.skipped) return NextResponse.json(summary, { status: 409 });
-  for (const p of ["/", "/new", "/best", "/about"]) revalidatePath(p);
-  revalidatePath("/s/[id]", "page");
-  return NextResponse.json(summary);
+  return NextResponse.json({ status: "started" }, { status: 202 });
 }
 export const GET = handle;
 export const POST = handle;
