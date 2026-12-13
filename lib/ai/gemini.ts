@@ -9,6 +9,8 @@ export const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
 export const CALL_TIMEOUT_MS = 20_000;
 
 export class RateLimitError extends Error {}
+/** Gemini is overloaded or slow (5xx, UNAVAILABLE, our call timeout). Not the story's fault, so it must not burn a retry. */
+export class TransientAIError extends Error {}
 
 export type DigestInput = {
   title: string; domain: string | null; articleText: string | null; comments: SelComment[]; commentCount: number;
@@ -38,6 +40,9 @@ export function geminiGenerate(apiKey: string): Generate {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (/429|RESOURCE_EXHAUSTED|quota/i.test(msg) || (e as { status?: number }).status === 429) throw new RateLimitError(msg);
+      const status = (e as { status?: number }).status;
+      const name = (e as { name?: string }).name;
+      if (/\b50[0-4]\b|UNAVAILABLE|high demand/i.test(msg) || (status !== undefined && status >= 500 && status <= 504) || name === "TimeoutError" || name === "AbortError") throw new TransientAIError(msg);
       throw e;
     }
   };

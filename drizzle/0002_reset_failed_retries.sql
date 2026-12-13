@@ -1,0 +1,1 @@
+UPDATE "digests" SET "fail_count" = 0 WHERE "status" = 'failed' AND "fail_count" > 0;
