@@ -63,7 +63,7 @@ Things to know:
 | Daily AI call cap and per-feed limits | `DAILY_CAP`, `SOFT_LIMITS` in `lib/ai/budget.ts` |
 | When a digest is re-run | `lib/refresh/rules.ts` |
 | Comments sent to the model | `MAX_COMMENTS`, `MAX_DEPTH`, `MAX_CHARS` in `lib/ai/select.ts` |
-| Model id | `MODEL` in `lib/ai/gemini.ts` |
+| Model id | `GEMINI_MODEL` env var, or `MODEL` in `lib/ai/gemini.ts` |
 | Refresh interval | `cron` in `.github/workflows/refresh.yml` |
 
 Keep the cap within your Gemini quota. Check current free-tier limits for your model in Google AI Studio.

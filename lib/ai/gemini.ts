@@ -3,7 +3,8 @@ import { parseDigest, cleanDigest, DIGEST_JSON_SCHEMA, type CleanDigest } from "
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
 import type { SelComment } from "./select";
 
-export const MODEL = "gemini-flash-lite-latest";
+// "gemini-flash-lite-latest" returned 404 on the live API. Override with GEMINI_MODEL without a code change.
+export const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export const CALL_TIMEOUT_MS = 20_000;
 
