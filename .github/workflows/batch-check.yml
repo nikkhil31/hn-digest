@@ -35,6 +35,7 @@ jobs:
           for item in "${items[@]}"; do
             mode="${item%%:*}"; ids="${item#*:}"
             case "$mode" in single|batch) ;; *) echo "::error::bad mode $mode"; exit 1 ;; esac
+            case "$ids" in ""|*[!0-9,]*) echo "::error::ids after the colon must be digits and commas"; exit 1 ;; esac
             echo "::group::$mode $ids"
             code=$(curl -sS --max-time 120 -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer $REFRESH_SECRET" "${APP_URL%/}/api/admin/batch-check?mode=$mode&ids=$ids")
             cat /tmp/out.json; echo; echo "HTTP $code"
