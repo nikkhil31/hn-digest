@@ -21,7 +21,6 @@ nav.tabs{display:flex;gap:2px;overflow-x:auto}
 .ailabel{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ai);background:var(--ai-soft);border-left:2px solid var(--ai-bar);border-radius:0 5px 5px 0;padding:2px 7px;white-space:nowrap}
 .ailabel.neutral{color:var(--muted);background:var(--surface2);border-left-color:var(--border)}  /* status, not model output */
 .tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;border:1px solid var(--border)}
-.bar{flex:1;background:var(--spark);border-radius:2px 2px 0 0;min-height:2px}
 .cA{background:var(--camp-a);color:var(--on-camp-a)}.cB{background:var(--camp-b);color:var(--on-camp-b)}.cC{background:var(--camp-c);color:var(--on-camp-c)}.cD{background:var(--camp-d);color:var(--on-camp-d)}
 .chip{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;font-family:var(--font-mono);font-size:12px;font-weight:600}
 .sk{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sh 1.6s linear infinite}
@@ -51,6 +50,25 @@ ul.tree ul{margin-left:18px;border-left:2px solid var(--line);padding-left:14px}
 .cited{outline:2px solid var(--ai-line);outline-offset:4px;border-radius:6px}
 footer.site{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:24px 0 40px}
 .camp-tabs{display:none}
+/* Thread shape: neutral computed bars; only the label is AI (green). */
+.tshape-cap{margin:0 0 8px;font-size:11.5px}
+.tshape-bars{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
+.tb{cursor:default;position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
+.tb .bar{display:block;width:100%;border-radius:2px 2px 0 0;transform-origin:bottom;background:var(--spark);background:color-mix(in srgb,var(--ink) calc(70% * var(--i)),var(--spark));animation:grow .55s cubic-bezier(.2,.7,.2,1) var(--d) both;transition:filter .12s}
+.tb .bar.peak{background:var(--ink)}
+.tb .bar.zero{background:var(--line)}
+.tb:hover .bar{filter:brightness(.8)}
+.tb::before{content:"";position:absolute;inset:0 -1px}
+.tb::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:4;white-space:pre;line-height:1.35;pointer-events:none;display:none;font:500 11.5px var(--font-mono);background:var(--ink);color:var(--bg);padding:4px 8px;border-radius:6px;}
+.tb[data-pos=l]::after{left:0;transform:none}.tb[data-pos=r]::after{left:auto;right:0;transform:none}
+.tb:hover::after{display:block}
+.tshape-axis{display:flex;justify-content:space-between;margin-top:3px;font-size:10.5px}
+.tshape-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
+.shape-tag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ai);background:var(--ai-soft);border:1px solid var(--ai-line);border-radius:999px;padding:3px 10px 3px 8px;white-space:nowrap}
+.tshape-depth{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;white-space:nowrap}
+.tshape-legend{margin:12px 0 0;font-size:12.5px;line-height:1.45}
+.tshape.full .tshape-cap{font-size:12px}
+@keyframes grow{from{transform:scaleY(0)}}
 @media (max-width:860px){
   .story-grid{grid-template-columns:1fr}
   .row{grid-template-columns:28px minmax(0,1fr);gap:12px}

@@ -1,5 +1,5 @@
 import type { Feed } from "@/lib/hn/firebase";
-import { activityFor, feedList, lastGoodRun } from "@/lib/db/queries";
+import { activityFor, type Activity, feedList, lastGoodRun } from "@/lib/db/queries";
 import { Header } from "./Header";
 import { minutesSince } from "@/lib/format";
 import { StoryRow } from "./StoryRow";
@@ -13,7 +13,7 @@ const COPY: Record<Feed, { h: string; p: string }> = {
 export async function FeedPage({ feed }: { feed: Feed }) {
   let rows: Awaited<ReturnType<typeof feedList>> = [];
   let run: Awaited<ReturnType<typeof lastGoodRun>> | null = null;
-  let activity = new Map<number, { bins: number[]; maxDepth: number; total: number }>();
+  let activity = new Map<number, Activity>();
   let failed = false;
   try {
     [rows, run] = await Promise.all([feedList(feed), lastGoodRun()]);

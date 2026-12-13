@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { storyPage, lastGoodRun } from "@/lib/db/queries";
+import { storyPage, lastGoodRun, shapeOf } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
+import { ThreadShape } from "@/components/ThreadShape";
 import { Provenance } from "@/components/Provenance";
 import { httpUrl, jsonLd, siteUrl, storyPath, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
@@ -47,6 +48,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const hnUrl = `https://news.ycombinator.com/item?id=${story.hnId}`;
   const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
   const hasDigest = !!digest?.oneLiner;
+  const shape = shapeOf(comments.map((c) => ({ t: c.createdAt.getTime(), d: c.depth })));
   const ld = hasDigest ? {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -114,6 +116,11 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <aside aria-label="Where the thread splits" style={{ position: "sticky", top: 80 }}>
+            {shape && comments.length > 1 && (
+              <section className="panel" style={{ marginBottom: 16 }}>
+                <ThreadShape activity={shape} postedAt={story.createdAt} tag={digest?.shapeTag ?? null} full />
+              </section>
+            )}
             {camps.length > 0 && (
               <section className="ai-panel">
                 <h2 className="ai-kicker" style={{ marginBottom: 12 }}>Camps · {camps.length}</h2>
