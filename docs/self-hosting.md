@@ -40,7 +40,7 @@ The first refresh takes up to a minute and digests a batch of stories. Run it a 
 1. Import your fork in Vercel (Next.js is detected automatically).
 2. Add `DATABASE_URL`, `GEMINI_API_KEY` and `REFRESH_SECRET` as environment variables for **Production only**. Do not give them to Preview deployments: previews build pull requests, and pull-request code should never see your keys.
 3. Keep Vercel's Git fork protection on (the default), so pull requests from other people's forks need your approval before they deploy.
-4. Run the migration once against your Neon database from your machine: `DATABASE_URL=... npm run db:migrate`.
+4. Nothing to run by hand: the repo's `vercel-build` script applies database migrations automatically on every **Production** build (`VERCEL_ENV=production`), then builds the app. Migrations are idempotent, and a failed migration fails the build so the previous deployment stays live. Preview builds skip migrations, so they never touch your database.
 5. Deploy. Your site URL looks like `https://your-project.vercel.app`.
 
 Vercel Hobby is for non-commercial use. Its built-in cron runs only once a day, which is why the refresh uses GitHub Actions.
