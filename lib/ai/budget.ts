@@ -35,7 +35,7 @@ function pacificOffsetMs(at: Date): number {
   }).formatToParts(at);
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second"));
-  return Math.round(at.getTime() / 1000) * 1000 - asUtc;
+  return Math.floor(at.getTime() / 1000) * 1000 - asUtc;
 }
 
 /** Midnight Pacific at the start of the day containing `now`. Google resets the daily quota then. */

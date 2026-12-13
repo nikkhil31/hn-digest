@@ -1,7 +1,7 @@
 import { FEED_SIZE, domainOf, type Feed, type HnItem } from "../hn/firebase";
 import type { FlatComment } from "../hn/algolia";
 import type { ArticleResult } from "../article/extract";
-import { makeDigest, RateLimitError, TransientAIError, MODEL, type Generate } from "../ai/gemini";
+import { makeDigest, CALL_TIMEOUT_MS, RateLimitError, TransientAIError, MODEL, type Generate } from "../ai/gemini";
 import { selectComments } from "../ai/select";
 import { canSpend, record, CALL_GAP_MS, nextDayStart, type Usage } from "../ai/budget";
 import { governingFeed, needsDigest } from "./rules";
@@ -85,7 +85,9 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number } = {}): 
   const takeCallSlot = async (feed: Feed, signal: AbortSignal) => {
     const slot = await q.reserveCallSlot(deps.now(), CALL_GAP_MS * gapMultiplier);
     const wait = slot.getTime() - deps.now().getTime();
-    if (slot.getTime() > deadline) throw new PausedError("deadline");
+    // A call needs room to finish: the story timeout ends at deadline + 6s, so a slot later than that minus the
+    // call timeout would leave too little time and turn into a counted failure that is the clock's fault, not the story's.
+    if (slot.getTime() > deadline + 6_000 - CALL_TIMEOUT_MS) throw new PausedError("deadline");
     if (wait > 0) await sleepFor(wait, signal);
     record(usage, feed);
     const s = spent();

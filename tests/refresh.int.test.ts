@@ -118,6 +118,16 @@ describe("refresh run", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("pauses instead of starting a call that could not finish before the run ends", async () => {
+    // pre-reserve slots so the next slot lands late in the run
+    await db.insert(schema.aiState).values({ id: 1, lastAiCallAt: new Date(NOW.getTime() + 40_000) }).onConflictDoUpdate({ target: schema.aiState.id, set: { lastAiCallAt: new Date(NOW.getTime() + 40_000) } });
+    let calls = 0;
+    const r = await runRefresh(deps({ generate: async () => { calls++; return ok(); } }));
+    expect(calls).toBe(0);
+    expect(r.paused).toBe("deadline");
+    expect(await db.select().from(schema.digests)).toHaveLength(0); // no story marked failed
+  });
+
   it("shares call spacing across runs through the database", async () => {
     const stamps: number[] = [];
     let t = NOW.getTime();

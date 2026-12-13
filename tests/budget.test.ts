@@ -24,6 +24,10 @@ describe("budget", () => {
     expect(dayStart(new Date("2026-07-01T06:59:00Z")).toISOString()).toBe("2026-06-30T07:00:00.000Z");
     expect(dayStart(new Date("2026-07-01T07:00:00Z")).toISOString()).toBe("2026-07-01T07:00:00.000Z");
   });
+  it("does not round up into the next second at Pacific midnight", () => {
+    expect(dayStart(new Date("2026-12-13T08:00:00.500Z")).toISOString()).toBe("2026-12-13T08:00:00.000Z");
+    expect(dayStart(new Date("2026-12-13T07:59:59.999Z")).toISOString()).toBe("2026-12-12T08:00:00.000Z");
+  });
   it("next reset is the next Pacific midnight, also across a DST change", () => {
     expect(nextDayStart(new Date("2026-12-11T12:00:00Z")).toISOString()).toBe("2026-12-12T08:00:00.000Z");
     expect(nextDayStart(new Date("2026-03-08T12:00:00Z")).toISOString()).toBe("2026-03-09T07:00:00.000Z");
