@@ -983,13 +983,13 @@
    ],
    [
     "campB bar/surface",
-    8.63,
+    9.69,
     3,
     true
    ],
    [
     "campB label/chip",
-    9.21,
+    10.34,
     4.5,
     true
    ],
@@ -1019,7 +1019,7 @@
    ],
    [
     "camp lightness steps (adjacent ratio)",
-    1.3,
+    1.29,
     1.25,
     true
    ]

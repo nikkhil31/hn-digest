@@ -43,10 +43,10 @@ export function StoryRow({ story, digest, rank, activity }: { story: Story; dige
         ) : story.commentCount === 0 ? (
           <p className="muted" style={{ margin: "10px 0 0" }}>No comments yet</p>
         ) : digest?.status === "failed" ? (
-          <p className="muted" style={{ margin: "10px 0 0" }}><span className="ailabel" style={{ marginRight: 8 }}>Digest unavailable</span>Will retry on the next refresh.</p>
+          <p className="muted" style={{ margin: "10px 0 0" }}><span className="ailabel neutral" style={{ marginRight: 8 }}>Digest unavailable</span>Will retry on the next refresh.</p>
         ) : (
           <div aria-busy="true" style={{ marginTop: 10, maxWidth: "74ch", display: "flex", flexDirection: "column", gap: 8 }}>
-            <p className="muted" style={{ margin: 0 }}><span className="ailabel" style={{ marginRight: 8 }}>{digest || story.commentCount >= 5 ? "Digest queued" : "Not enough discussion yet"}</span></p>
+            <p className="muted" style={{ margin: 0 }}><span className="ailabel neutral" style={{ marginRight: 8 }}>{digest || story.commentCount >= 5 ? "Digest queued" : "Not enough discussion yet"}</span></p>
             <div className="sk" style={{ width: "88%" }} />
           </div>
         )}

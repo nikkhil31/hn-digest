@@ -59,7 +59,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
         <div className="story-grid" style={{ marginTop: 24 }}>
           <div style={{ minWidth: 0 }}>
             {hasDigest && (
-              <section className="ai-panel" aria-labelledby="tldr">
+              <section className="ai-panel" aria-label="AI digest">
                 <p className="ai-kicker">AI digest{digest!.status === "article_unreadable" ? " · discussion only" : " · article + discussion"}</p>
                 <h2 id="tldr" className="ai-lead" style={{ margin: "6px 0 0" }}>{digest!.oneLiner}</h2>
                 {digest!.status === "article_unreadable" ? (
