@@ -8,7 +8,7 @@ export function shareTargets({ url, title, text }: { url: string; title: string;
   return [
     { id: "x", label: "X", href: `https://twitter.com/intent/tweet?text=${enc(title)}&url=${enc(url)}` },
     { id: "linkedin", label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}` },
-    { id: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${enc(`${title}\n${url}`)}` },
+    { id: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${enc(`${title}\n${text ? `${text}\n` : ""}${url}`)}` },
     { id: "reddit", label: "Reddit", href: `https://www.reddit.com/submit?url=${enc(url)}&title=${enc(title)}` },
     { id: "email", label: "Email", href: `mailto:?subject=${enc(title)}&body=${enc(body)}` },
   ];

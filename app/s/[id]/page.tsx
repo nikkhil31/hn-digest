@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     openGraph: {
       type: "article", url: path, title: d.story.title, description: desc, siteName: SITE_NAME, locale: "en_US",
       publishedTime: d.story.createdAt.toISOString(),
-      modifiedTime: d.digest?.createdAt.toISOString(),
+      modifiedTime: desc ? d.digest?.createdAt.toISOString() : undefined,
     },
     twitter: { card: "summary_large_image", title: d.story.title, description: desc },
   };

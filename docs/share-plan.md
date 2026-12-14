@@ -6,7 +6,7 @@ Status: 2026-12-14. Intent, spec and plan in one short page, because the feature
 A reader who finds a digest useful can send it to someone in two taps, and what the recipient sees (link preview, search result) looks right and points back to the canonical story page.
 
 ## Spec
-**Where:** a Share button in the stats strip of the story page (`/s/[id]`). Not on list rows: the list is already dense and the story page is the shareable unit.
+**Where:** a Share button just under the stats strip of the story page (`/s/[id]`). Not on list rows: the list is already dense and the story page is the shareable unit.
 
 **Behaviour**
 - Where the browser supports `navigator.share` (most phones), the button opens the native share sheet with title, one-liner and canonical URL.
