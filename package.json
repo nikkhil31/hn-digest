@@ -19,6 +19,7 @@
     "@google/genai": "^3.9.0",
     "@mozilla/readability": "^0.6.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@vercel/analytics": "^2.0.1",
     "drizzle-orm": "^0.45.4",
     "linkedom": "^0.18.15",
     "next": "^16.5.1",
