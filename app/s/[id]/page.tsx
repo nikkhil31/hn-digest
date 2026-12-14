@@ -184,7 +184,6 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
               </section>
             )}
-          
           </aside>
 
           <div className="sg-comments">
@@ -195,8 +194,6 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 : <CommentTree comments={comments} campOf={campOf} citedIds={citedIds} />}
             </section>
           </div>
-
-
         </div>
       </main>
     </>
