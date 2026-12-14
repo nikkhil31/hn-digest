@@ -9,6 +9,7 @@ import { Provenance } from "@/components/Provenance";
 import { KeyPoints } from "@/components/KeyPoints";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { MoreStories } from "@/components/MoreStories";
+import { ShareButton } from "@/components/ShareButton";
 import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 
@@ -36,7 +37,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     alternates: { canonical: path },
     // A story with no digest is only a title and a comment tree: keep it out of the index.
     robots: desc ? undefined : { index: false, follow: true },
-    openGraph: { type: "article", url: path, title: d.story.title, description: desc, siteName: SITE_NAME },
+    openGraph: {
+      type: "article", url: path, title: d.story.title, description: desc, siteName: SITE_NAME, locale: "en_US",
+      publishedTime: d.story.createdAt.toISOString(),
+      modifiedTime: desc ? d.digest?.createdAt.toISOString() : undefined,
+    },
     twitter: { card: "summary_large_image", title: d.story.title, description: desc },
   };
 }
@@ -89,6 +94,12 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           <a className="u" href={hnUrl} rel="noopener noreferrer">Discuss on HN ↗</a>
           {httpUrl(story.url) && <a className="u" href={httpUrl(story.url)} rel="noopener noreferrer nofollow">Read article ↗</a>}
         </p>
+
+        {hasDigest && (
+          <div style={{ marginTop: 12 }}>
+            <ShareButton url={`${siteUrl()}${storyPath(story.hnId)}`} title={story.title} text={digest!.oneLiner} />
+          </div>
+        )}
 
         {!hasDigest && (
           <p className="panel muted" style={{ marginTop: 24 }} role="status">
