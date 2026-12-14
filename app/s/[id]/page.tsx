@@ -110,7 +110,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
         )}
 
         <div className="story-grid" style={{ marginTop: 24 }}>
-          <div style={{ minWidth: 0 }}>
+          <div className="sg-main">
             {hasDigest && (
               <section className="ai-panel" aria-label="AI digest">
                 <p className="ai-kicker">AI digest{digest!.status === "article_unreadable" ? " · discussion only" : " · article + discussion"}</p>
@@ -142,15 +142,9 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
               </section>
             )}
             {links && <MoreStories prev={links.prev} next={links.next} sameDay={links.sameDay} day={links.day} />}
-            <section aria-labelledby="comments-h" style={{ marginTop: 32 }}>
-              <h2 id="comments-h" className="disp" style={{ fontSize: 22, margin: "0 0 8px" }}>Comments</h2>
-              {comments.length === 0
-                ? <p className="muted">{story.commentCount === 0 ? "No comments yet." : "Comments have not been fetched yet."}</p>
-                : <CommentTree comments={comments} campOf={campOf} citedIds={citedIds} />}
-            </section>
           </div>
 
-          <aside aria-label="Where the thread splits" style={{ position: "sticky", top: 80 }}>
+          <aside className="sg-side" aria-label="Where the thread splits">
             {shape && comments.length > 1 && (
               <section className="panel" style={{ marginBottom: 16 }}>
                 <ThreadShape activity={shape} postedAt={story.createdAt} tag={digest?.shapeTag ?? null} full />
@@ -191,6 +185,15 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
               </section>
             )}
           </aside>
+
+          <div className="sg-comments">
+            <section aria-labelledby="comments-h">
+              <h2 id="comments-h" className="disp" style={{ fontSize: 22, margin: "0 0 8px" }}>Comments</h2>
+              {comments.length === 0
+                ? <p className="muted">{story.commentCount === 0 ? "No comments yet." : "Comments have not been fetched yet."}</p>
+                : <CommentTree comments={comments} campOf={campOf} citedIds={citedIds} />}
+            </section>
+          </div>
         </div>
       </main>
     </>

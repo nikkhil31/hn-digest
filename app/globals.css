@@ -57,10 +57,15 @@ nav.tabs{display:flex;gap:2px;overflow-x:auto}
 .ai-dis{margin:6px 0 14px}.ai-dis p{margin:2px 0;font-size:15px}
 .ai-dis-topic{font-weight:600;font-size:14px!important}
 .stats{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;color:var(--muted)}
-.story-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.story-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"main side" "comments side";grid-template-rows:auto 1fr;column-gap:32px;align-items:start}
+.sg-main{grid-area:main;min-width:0}.sg-comments{grid-area:comments;min-width:0;margin-top:32px}
+/* camps stay in view beside a long thread; if taller than the screen they scroll on their own */
+.sg-side{grid-area:side;position:sticky;top:80px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain}
 ul.tree,ul.tree ul{list-style:none;margin:0;padding:0}
 ul.tree ul{margin-left:18px;border-left:2px solid var(--line);padding-left:14px}
 .comment{padding:10px 0}
+/* jump-to-comment links land below the sticky header */
+ul.tree li[id]{scroll-margin-top:88px}
 .comment summary{cursor:pointer;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center;min-height:28px}
 .comment .body{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
 .comment .body pre{overflow-x:auto;background:var(--surface2);padding:8px;border-radius:6px}
@@ -101,7 +106,8 @@ footer.site{display:flex;gap:24px 48px;flex-wrap:wrap;font-size:13px;color:var(-
 .row .shape{max-width:360px}
 @media (max-width:860px){
   .footer-nav{margin-left:0}
-  .story-grid{grid-template-columns:1fr}
+  .story-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side" "comments"}
+  .sg-side{position:static;max-height:none;overflow:visible;margin-top:24px}
   .row{grid-template-columns:28px minmax(0,1fr);gap:12px}
   .row .shape{grid-column:2}
   .wrap{padding:0 16px}
