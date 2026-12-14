@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Inter_Tight, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
@@ -36,6 +37,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(websiteLd) }} />
         {children}
         <SiteFooter />
+        {/* Vercel Web Analytics: cookieless, aggregate page views. Only reports from Vercel deployments; no-op in dev and tests. */}
+        <Analytics />
       </body>
     </html>
   );
