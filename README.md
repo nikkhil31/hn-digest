@@ -2,7 +2,7 @@
 
 Hacker News, with an AI digest of every story: what the article says, and where the comment thread splits.
 
-HN Digest lists the Top, New and Best stories in Hacker News order. Each story page shows a short summary of the article, the "camps" the discussion falls into (with links to the comments they cite), the main disagreements, and the full comment thread. Light and dark mode follow your system. No accounts, no cookies. Anonymous, cookieless page-view counts via Vercel Web Analytics.
+HN Digest lists the Top, New and Best stories in Hacker News order. Each story page shows a short summary of the article, the "camps" the discussion falls into (with links to the comments they cite), the main disagreements, and the full comment thread. Light and dark mode follow your system. No accounts, no cookies. Anonymous, cookieless, aggregate visit stats via Vercel Web Analytics.
 
 Live at [hndigest.app](https://hndigest.app). An unofficial project, not affiliated with or endorsed by Y Combinator or Hacker News.
 
