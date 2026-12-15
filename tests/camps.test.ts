@@ -16,7 +16,8 @@ describe("splitLabel", () => {
 });
 
 describe("campDisplay", () => {
-  const withCount = [{ title: "A", share: 67, summary: "", citedCommentIds: [1], count: 2 }, { title: "B", share: 33, summary: "", citedCommentIds: [2], count: 1 }];
+  const withCount = [{ title: "A", share: 67, summary: "", citedCommentIds: [1], count: 12 }, { title: "B", share: 33, summary: "", citedCommentIds: [2], count: 6 }];
+  const fewListed = [{ title: "A", share: 67, summary: "", citedCommentIds: [1], count: 4 }, { title: "B", share: 33, summary: "", citedCommentIds: [2], count: 2 }];
   const legacy = withCount.map(({ count: _c, ...c }) => c);
   it("shows percentages from the threshold up", () => {
     expect(campDisplay(withCount, MIN_SPLIT_COMMENTS).mode).toBe("percent");
@@ -24,6 +25,7 @@ describe("campDisplay", () => {
   });
   it("shows counts below it when counts exist, nothing for older digests", () => {
     expect(campDisplay(withCount, 3)).toEqual({ mode: "counts", read: 3 });
+    expect(campDisplay(fewListed, 150)).toEqual({ mode: "counts", read: 150 }); // 6 of 150 placed: not enough to size camps
     expect(campDisplay(legacy, 3)).toEqual({ mode: "hidden" });
     expect(campDisplay(withCount, null).mode).toBe("counts");
   });
@@ -55,6 +57,23 @@ describe("cleanDigest camp counts", () => {
   it("falls back to the model's shares when it lists no members", () => {
     const d = cleanDigest(digest([camp("A", { share: 60, cited_comment_ids: [1] }), camp("B", { share: 40, cited_comment_ids: [2] })]), valid);
     expect(d.camps.map((c) => [c.share, c.count])).toEqual([[60, undefined], [40, undefined]]);
+  });
+  it("does not invent an even split when the model gives neither members nor shares", () => {
+    const d = cleanDigest(digest([camp("A", { cited_comment_ids: [1] }), camp("B", { cited_comment_ids: [2] })]), valid);
+    expect(d.camps.map((c) => c.share)).toEqual([0, 0]);
+    expect(campDisplay(d.camps as never, 40).mode).toBe("hidden");
+  });
+  it("sizes by counts only when every camp lists members", () => {
+    const d = cleanDigest(digest([camp("A", { share: 70, cited_comment_ids: [1], comment_ids: [1, 2, 3] }), camp("B", { share: 30, cited_comment_ids: [4] })]), valid);
+    expect(d.camps.map((c) => c.share)).toEqual([70, 30]);
+  });
+  it("a camp dropped for bad citations does not take members from the rest", () => {
+    const d = cleanDigest(digest([
+      camp("Ghost", { cited_comment_ids: [999], comment_ids: [1, 2] }),
+      camp("A", { cited_comment_ids: [1], comment_ids: [1, 2] }),
+      camp("B", { cited_comment_ids: [3], comment_ids: [3] }),
+    ]), valid);
+    expect(d.camps.map((c) => c.count)).toEqual([2, 1]);
   });
   it("produces different splits for different threads", () => {
     const a = cleanDigest(digest([camp("A", { comment_ids: [1, 2, 3, 4, 5] }), camp("B", { cited_comment_ids: [6], comment_ids: [6] })]), valid);

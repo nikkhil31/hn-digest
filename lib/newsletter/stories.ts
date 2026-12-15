@@ -18,7 +18,8 @@ type Row = { story: typeof stories.$inferSelect; digest: typeof digests.$inferSe
 
 export function toIssueStory({ story, digest }: Row): IssueStory {
   // a split from a handful of comments is noise: leave it out of the issue
-  const biggest = (digest.commentsRead ?? 0) >= MIN_SPLIT_COMMENTS ? [...(digest.camps ?? [])].sort((a, b) => b.share - a.share)[0] : undefined;
+  const top = (digest.commentsRead ?? 0) >= MIN_SPLIT_COMMENTS ? [...(digest.camps ?? [])].sort((a, b) => b.share - a.share)[0] : undefined;
+  const biggest = top && top.share > 0 ? top : undefined;
   return {
     id: story.hnId, title: story.title, domain: story.domain, points: story.points, commentCount: story.commentCount,
     oneLiner: digest.oneLiner ?? "",

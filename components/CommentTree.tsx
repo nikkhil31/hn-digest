@@ -35,7 +35,7 @@ export function CommentTree({ comments, campOf, citedIds }: { comments: C[]; cam
           const camp = campOf.get(c.hnId);
           return (
             <li key={c.hnId} id={`c${c.hnId}`}>
-              <details open={depth < 2 || openPath.has(c.hnId)} className="comment">
+              <details open={depth < 2 || openPath.has(c.hnId) || citedIds.has(c.hnId)} className="comment">
                 <summary>
                   <span className="mono">{c.author ?? "[unknown]"}</span>
                   <span className="muted">{age(c.createdAt)}</span>

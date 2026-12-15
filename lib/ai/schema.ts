@@ -235,26 +235,27 @@ export type CleanDigest = {
 
 /** Validate citations against real comment ids, drop bad ones, renormalise shares to 100. */
 export function cleanDigest(raw: RawDigest, validIds: Set<number>, hasArticle = true): CleanDigest {
+  // drop camps whose citations are not real comments first, so a discarded camp cannot take members from the others
+  const kept = raw.camps
+    .map((c) => ({ c, cited: c.cited_comment_ids.filter((id) => validIds.has(id)) }))
+    .filter((x) => x.cited.length > 0);
+  const viable = kept.length >= 2; // a single "camp" is not a split; save without camps
   const claimed = new Set<number>();
-  let camps = raw.camps
-    .map((c) => {
-      const cited = c.cited_comment_ids.filter((id) => validIds.has(id));
-      // members: the comments the model put in this camp (real ids only, each in one camp) plus its citations
-      const members = new Set<number>();
-      for (const id of [...cited, ...c.comment_ids]) if (validIds.has(id) && !claimed.has(id)) members.add(id);
-      for (const id of members) claimed.add(id);
-      return { title: c.title, legacyShare: c.share ?? 0, summary: c.summary, citedCommentIds: cited, count: members.size };
-    })
-    .filter((c) => c.citedCommentIds.length > 0);
-  if (camps.length < 2) camps = []; // a single "camp" is not a split; save without camps
-  // Shares come from counts of comments. Only if the model gave no member lists at all do we trust its own percentages.
-  const modelListed = raw.camps.some((c) => c.comment_ids.length > 0);
-  let shares: number[];
-  if (modelListed) shares = sharesFromCounts(camps.map((c) => c.count));
-  else shares = legacyShares(camps.map((c) => c.legacyShare));
+  const camps = (viable ? kept : []).map(({ c, cited }) => {
+    // members: the comments the model put in this camp (real ids only, each in one camp) plus its citations
+    const members = new Set<number>();
+    for (const id of [...cited, ...c.comment_ids]) if (validIds.has(id) && !claimed.has(id)) members.add(id);
+    for (const id of members) claimed.add(id);
+    return { title: c.title, legacyShare: c.share, listed: c.comment_ids.length > 0, summary: c.summary, citedCommentIds: cited, count: members.size };
+  });
+  // Shares come from counts of comments, but only when every camp has a member list; one without would be
+  // sized by its few citations alone. Otherwise fall back to the model's own percentages (older replies), and with
+  // none of those, to zeros, which the page shows as "too few comments to split" rather than an invented split.
+  const counted = camps.length > 0 && camps.every((c) => c.listed);
+  const shares = counted ? sharesFromCounts(camps.map((c) => c.count)) : legacyShares(camps.map((c) => c.legacyShare));
   const out = camps.map((c, i) => ({
     title: c.title, share: shares[i], summary: c.summary, citedCommentIds: c.citedCommentIds,
-    ...(modelListed ? { count: c.count } : {}),
+    ...(counted ? { count: c.count } : {}),
   }));
   return {
     oneLiner: raw.one_liner,
@@ -262,17 +263,19 @@ export function cleanDigest(raw: RawDigest, validIds: Set<number>, hasArticle = 
     articleTldr: hasArticle ? raw.article_tldr ?? null : null,
     keyPoints: hasArticle ? raw.key_points : [],
     camps: out,
-    disagreements: camps.length ? raw.disagreements : [],
+    disagreements: out.length ? raw.disagreements : [],
     shapeTag: raw.shape_tag,
   };
 }
 
-/** Normalise model-guessed percentages to sum to 100; all zero splits evenly. */
-function legacyShares(raw: number[]): number[] {
-  const total = raw.reduce((a, b) => a + b, 0);
+/** Normalise model-guessed percentages to sum to 100. All zero (explicitly) splits evenly; none given at all gives zeros. */
+function legacyShares(raw: (number | undefined)[]): number[] {
   if (!raw.length) return [];
-  if (total <= 0) { const even = Math.floor(100 / raw.length); return raw.map((_, i) => (i === 0 ? 100 - even * (raw.length - 1) : even)); }
-  const s = raw.map((r) => Math.round((r / total) * 100));
+  if (raw.every((r) => r === undefined)) return raw.map(() => 0);
+  const v = raw.map((r) => r ?? 0);
+  const total = v.reduce((a, b) => a + b, 0);
+  if (total <= 0) { const even = Math.floor(100 / v.length); return v.map((_, i) => (i === 0 ? 100 - even * (v.length - 1) : even)); }
+  const s = v.map((r) => Math.round((r / total) * 100));
   s[0] += 100 - s.reduce((a, b) => a + b, 0);
   return s;
 }

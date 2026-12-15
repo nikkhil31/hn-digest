@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ date: str
   const d = await load(date);
   if (!d) return { title: "Issue not found", robots: { index: false, follow: false } };
   const title = `HN Digest weekly, ${weekRange(date)}: ${d.items[0]?.title ?? "top stories"}`;
-  return { title: { absolute: title.slice(0, 70) }, description: d.items[0]?.oneLiner, alternates: { canonical: `/weekly/${date}` } };
+  return { title: { absolute: title.slice(0, 70) }, description: d.items[0]?.oneLiner, alternates: { canonical: `/weekly/${date}`, types: FEED_TYPES } };
 }
 
 export default async function WeeklyPage({ params }: { params: Promise<{ date: string }> }) {

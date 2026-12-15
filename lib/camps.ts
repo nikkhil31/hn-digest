@@ -23,8 +23,12 @@ export type CampDisplay =
  */
 export function campDisplay(camps: Camp[], commentsRead: number | null | undefined): CampDisplay {
   const read = commentsRead ?? 0;
-  if (read >= MIN_SPLIT_COMMENTS) return { mode: "percent", label: splitLabel(camps.map((c) => c.share)) };
-  if (camps.length > 0 && camps.every((c) => typeof c.count === "number")) return { mode: "counts", read };
+  const counted = camps.length > 0 && camps.every((c) => typeof c.count === "number");
+  const listed = counted ? camps.reduce((s, c) => s + (c.count ?? 0), 0) : 0;
+  // with counts, the comments actually placed in camps must reach the threshold too, not just the comments read
+  const enough = counted ? read >= MIN_SPLIT_COMMENTS && listed >= MIN_SPLIT_COMMENTS : read >= MIN_SPLIT_COMMENTS;
+  if (enough && camps.some((c) => c.share > 0)) return { mode: "percent", label: splitLabel(camps.map((c) => c.share)) };
+  if (counted) return { mode: "counts", read };
   return { mode: "hidden" };
 }
 
