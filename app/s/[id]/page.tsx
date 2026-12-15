@@ -163,7 +163,14 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                     {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
                   </div>
                 ) : (
-                  <p className="muted" style={{ margin: "0 0 16px", fontSize: 13 }}>Too few comments to split into shares.</p>
+                  <p className="muted" style={{ margin: "0 0 16px", fontSize: 13 }}>
+                    {split.mode === "counts" && split.reason === "few-placed"
+                      ? `Only ${split.placed} of ${split.read} comments clearly took a side, too few to size the camps.`
+                      : "Too few comments to split into shares."}
+                  </p>
+                )}
+                {split.mode === "percent" && split.basis !== null && split.basis < split.read && (
+                  <p className="muted" style={{ margin: "-8px 0 16px", fontSize: 13 }}>Shares of the {split.basis} comments that took a side ({split.read} read).</p>
                 )}
                 <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 20 }}>
                   {camps.map((c, i) => (
