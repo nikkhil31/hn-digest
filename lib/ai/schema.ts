@@ -120,7 +120,7 @@ export const DIGEST_JSON_SCHEMA = {
         type: "object",
         properties: {
           title: { type: "string" },
-          comment_ids: { type: "array", items: { type: "integer" }, maxItems: 150 },
+          comment_ids: { type: "array", items: { type: "integer" }, maxItems: 150, description: "every comment on this side, not examples" },
           summary: { type: "string" },
           cited_comment_ids: { type: "array", items: { type: "integer" }, maxItems: 3 },
         },

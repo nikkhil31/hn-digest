@@ -12,24 +12,28 @@ export function splitLabel(shares: number[]): "Mostly agree" | "Leaning" | "Spli
   return "Split";
 }
 
+/** With counts, at least this many comments must be placed in camps to size them; 3 comments make a fake-looking 67/33. */
+export const MIN_PLACED = 10;
+
 export type CampDisplay =
-  | { mode: "percent"; label: ReturnType<typeof splitLabel> }
-  | { mode: "counts"; read: number }
+  /** `basis` is how many comments the shares rest on (null for digests made before counts existed). */
+  | { mode: "percent"; label: ReturnType<typeof splitLabel>; basis: number | null; read: number }
+  | { mode: "counts"; read: number; placed: number; reason: "few-read" | "few-placed" }
   | { mode: "hidden" };
 
 /**
- * How the camps are shown, given what the digest read. Percentages only with enough comments; with fewer, plain
- * counts when we have them, otherwise nothing but a "too few comments" note.
+ * How the camps are shown. Tiny threads (under MIN_SPLIT_COMMENTS read) never get percentages. Bigger ones do when
+ * enough comments were placed in camps to rest the shares on; otherwise plain counts with the reason.
  */
 export function campDisplay(camps: Camp[], commentsRead: number | null | undefined): CampDisplay {
   const read = commentsRead ?? 0;
   const counted = camps.length > 0 && camps.every((c) => typeof c.count === "number");
-  const listed = counted ? camps.reduce((s, c) => s + (c.count ?? 0), 0) : 0;
-  // with counts, the comments actually placed in camps must reach the threshold too, not just the comments read
-  const enough = counted ? read >= MIN_SPLIT_COMMENTS && listed >= MIN_SPLIT_COMMENTS : read >= MIN_SPLIT_COMMENTS;
-  if (enough && camps.some((c) => c.share > 0)) return { mode: "percent", label: splitLabel(camps.map((c) => c.share)) };
-  if (counted) return { mode: "counts", read };
-  return { mode: "hidden" };
+  const placed = counted ? camps.reduce((s, c) => s + (c.count ?? 0), 0) : 0;
+  const sized = camps.some((c) => c.share > 0);
+  if (read < MIN_SPLIT_COMMENTS) return counted ? { mode: "counts", read, placed, reason: "few-read" } : { mode: "hidden" };
+  if (!counted) return sized ? { mode: "percent", label: splitLabel(camps.map((c) => c.share)), basis: null, read } : { mode: "hidden" };
+  if (placed >= MIN_PLACED && sized) return { mode: "percent", label: splitLabel(camps.map((c) => c.share)), basis: placed, read };
+  return { mode: "counts", read, placed, reason: "few-placed" };
 }
 
 /** Largest-remainder rounding: integer shares that always sum to exactly 100. */

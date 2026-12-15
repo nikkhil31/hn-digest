@@ -111,7 +111,7 @@ footer.site{display:flex;gap:24px 48px;flex-wrap:wrap;font-size:13px;color:var(-
 .row .shape{max-width:360px}
 @media (max-width:860px){
   .footer-nav{margin-left:0}
-  .story-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side" "after" "comments"}
+  .story-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side" "comments" "after"}
   .sg-side{position:static;max-height:none;overflow:visible;margin-top:24px;display:flex;flex-direction:column}
   /* Camps sit right under Key points; the thread-shape chart follows */
   .sg-side>.shape-panel{order:2;margin:16px 0 0!important}

@@ -24,10 +24,38 @@ describe("campDisplay", () => {
     expect(campDisplay(legacy, MIN_SPLIT_COMMENTS).mode).toBe("percent");
   });
   it("shows counts below it when counts exist, nothing for older digests", () => {
-    expect(campDisplay(withCount, 3)).toEqual({ mode: "counts", read: 3 });
-    expect(campDisplay(fewListed, 150)).toEqual({ mode: "counts", read: 150 }); // 6 of 150 placed: not enough to size camps
+    expect(campDisplay(withCount, 3)).toEqual({ mode: "counts", read: 3, placed: 18, reason: "few-read" });
+    expect(campDisplay(fewListed, 150)).toEqual({ mode: "counts", read: 150, placed: 6, reason: "few-placed" }); // 6 of 150 placed: not enough to size camps
     expect(campDisplay(legacy, 3)).toEqual({ mode: "hidden" });
     expect(campDisplay(withCount, null).mode).toBe("counts");
+  });
+});
+
+describe("campDisplay on big threads (#40)", () => {
+  const mk = (...counts: number[]) => counts.map((count, i) => ({ title: String(i), share: Math.round(100 / counts.length), summary: "", citedCommentIds: [i + 1], count }));
+  it("sizes a 108-comment thread even when few comments were placed", () => {
+    const d = campDisplay(mk(4, 5, 4), 108);
+    expect(d).toMatchObject({ mode: "percent", basis: 13, read: 108 });
+  });
+  it("pins the placed-comments boundary", () => {
+    expect(campDisplay(mk(7, 3), 200).mode).toBe("percent");
+    expect(campDisplay(mk(6, 3), 200)).toMatchObject({ mode: "counts", reason: "few-placed" });
+  });
+  it("never sizes tiny threads, however many comments were placed", () => {
+    expect(campDisplay(mk(20, 10), 14)).toMatchObject({ mode: "counts", reason: "few-read" });
+  });
+  it("keeps stored shares for digests without counts", () => {
+    const legacy = mk(0, 0).map(({ count: _c, ...c }) => ({ ...c, share: 60 }));
+    expect(campDisplay(legacy, 15)).toMatchObject({ mode: "percent", basis: null });
+  });
+});
+
+describe("prompt", () => {
+  it("asks for full membership lists and keeps the security rules", async () => {
+    const { SYSTEM_PROMPT } = await import("@/lib/ai/prompt");
+    expect(SYSTEM_PROMPT).toContain("not examples");
+    expect(SYSTEM_PROMPT).toContain("SECURITY RULES");
+    expect(SYSTEM_PROMPT).toContain("do not estimate percentages");
   });
 });
 
