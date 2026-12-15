@@ -50,3 +50,6 @@ export function jsonLd(data: unknown): string {
 export function httpUrl(u: string | null | undefined): string | undefined {
   return u && /^https?:\/\//i.test(u) ? u : undefined;
 }
+
+/** Feed autodiscovery. Next replaces a layout's `alternates` when a page sets its own, so every page spreads this in. */
+export const FEED_TYPES = { "application/atom+xml": "/feed.xml" } as const;

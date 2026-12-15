@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { campDisplay } from "@/lib/camps";
 import type { DigestRow, StoryRow as Story } from "@/lib/db/queries";
 import type { Activity as ActivityT } from "@/lib/db/queries";
 import { ThreadShape } from "@/components/ThreadShape";
@@ -9,6 +10,7 @@ type Activity = ActivityT | undefined;
 export function StoryRow({ story, digest, rank, activity }: { story: Story; digest: DigestRow | null; rank: number; activity: Activity }) {
   const href = `/s/${story.hnId}`;
   const camps = digest?.status === "ready" || digest?.status === "article_unreadable" ? digest.camps ?? [] : [];
+  const split = campDisplay(camps, digest?.commentsRead);
   const ready = !!digest?.oneLiner;
   return (
     <li className="row">
@@ -28,13 +30,15 @@ export function StoryRow({ story, digest, rank, activity }: { story: Story; dige
             <p className="ai-text" style={{ margin: "4px 0 0" }}>{digest!.oneLiner}</p>
             {camps.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px 14px", marginTop: 10 }}>
-                <div aria-hidden="true" style={{ display: "flex", gap: 2, width: 220, height: 6 }}>
-                  {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
-                </div>
+                {split.mode === "percent" && (
+                  <div aria-hidden="true" style={{ display: "flex", gap: 2, width: 220, height: 6 }}>
+                    {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
+                  </div>
+                )}
                 <p className="muted" style={{ margin: 0, display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 13 }}>
                   {camps.map((c, i) => (
                     <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title} {c.share}%
+                      <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title}{split.mode === "percent" ? ` ${c.share}%` : split.mode === "counts" ? ` ${c.count} of ${split.read}` : ""}
                     </span>
                   ))}
                 </p>

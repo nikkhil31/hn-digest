@@ -1,5 +1,6 @@
 import type { KeyPoint } from "../db/schema";
 import { z } from "zod";
+import { sharesFromCounts } from "../camps";
 
 /*
  * Model output is untrusted too: a successful injection shows up here. The schema is lenient about
@@ -57,8 +58,10 @@ const lenientArray = <T extends z.ZodTypeAny>(item: T, max: number) =>
 
 const campSchema = z.object({
   title: text(80).pipe(z.string().min(1)),
+  // Legacy: the model used to guess a share. It now lists member comments and we count them, so this is only a fallback.
   share: z.union([z.number(), z.string().regex(/^\s*\d+(\.\d+)?\s*%?\s*$/).transform((s) => parseFloat(s))])
-    .pipe(z.number().min(0).max(100)).transform(Math.round),
+    .pipe(z.number().min(0).max(100)).transform(Math.round).optional().catch(undefined),
+  comment_ids: lenientArray(intId, 150),
   summary: text(500).pipe(z.string().min(1)),
   cited_comment_ids: lenientArray(intId, 6).transform((ids) => [...new Set(ids)].slice(0, 3)),
 });
@@ -84,7 +87,8 @@ export function keyPointText(k: KeyPoint): string {
   return typeof k === "string" ? k : `${k.lead}: ${k.text}`;
 }
 
-export const SHAPE_TAGS = ["Early", "Contested", "Wide and flat", "Steady"] as const;
+/** Labels the model may choose. "Contested" was retired: it described camps, not shape, and the model put it on every thread. */
+export const SHAPE_TAGS = ["Early", "Deep", "Wide and flat", "Steady"] as const;
 
 export const digestSchema = z.object({
   one_liner: text(220).pipe(z.string().min(1)),
@@ -116,11 +120,11 @@ export const DIGEST_JSON_SCHEMA = {
         type: "object",
         properties: {
           title: { type: "string" },
-          share: { type: "integer" },
+          comment_ids: { type: "array", items: { type: "integer" }, maxItems: 150 },
           summary: { type: "string" },
           cited_comment_ids: { type: "array", items: { type: "integer" }, maxItems: 3 },
         },
-        required: ["title", "share", "summary", "cited_comment_ids"],
+        required: ["title", "comment_ids", "summary", "cited_comment_ids"],
       },
     },
     disagreements: {
@@ -224,37 +228,54 @@ export type CleanDigest = {
   oneLiner: string;
   articleTldr: string | null;
   keyPoints: KeyPoint[];
-  camps: { title: string; share: number; summary: string; citedCommentIds: number[] }[];
+  camps: { title: string; share: number; summary: string; citedCommentIds: number[]; count?: number }[];
   disagreements: { topic: string; a: string; b: string }[];
   shapeTag: string;
 };
 
 /** Validate citations against real comment ids, drop bad ones, renormalise shares to 100. */
 export function cleanDigest(raw: RawDigest, validIds: Set<number>, hasArticle = true): CleanDigest {
-  let camps = raw.camps
-    .map((c) => ({
-      title: c.title, share: c.share, summary: c.summary,
-      citedCommentIds: c.cited_comment_ids.filter((id) => validIds.has(id)),
-    }))
-    .filter((c) => c.citedCommentIds.length > 0);
-  if (camps.length < 2) camps = []; // a single "camp" is not a split; save without camps
-  const total = camps.reduce((s, c) => s + c.share, 0);
-  if (camps.length && total > 0) {
-    camps = camps.map((c) => ({ ...c, share: Math.round((c.share / total) * 100) }));
-    const diff = 100 - camps.reduce((s, c) => s + c.share, 0);
-    camps[0].share += diff;
-  } else if (camps.length) {
-    // all shares zero: split evenly rather than render empty bars
-    const even = Math.floor(100 / camps.length);
-    camps = camps.map((c, i) => ({ ...c, share: i === 0 ? 100 - even * (camps.length - 1) : even }));
-  }
+  // drop camps whose citations are not real comments first, so a discarded camp cannot take members from the others
+  const kept = raw.camps
+    .map((c) => ({ c, cited: c.cited_comment_ids.filter((id) => validIds.has(id)) }))
+    .filter((x) => x.cited.length > 0);
+  const viable = kept.length >= 2; // a single "camp" is not a split; save without camps
+  const claimed = new Set<number>();
+  const camps = (viable ? kept : []).map(({ c, cited }) => {
+    // members: the comments the model put in this camp (real ids only, each in one camp) plus its citations
+    const members = new Set<number>();
+    for (const id of [...cited, ...c.comment_ids]) if (validIds.has(id) && !claimed.has(id)) members.add(id);
+    for (const id of members) claimed.add(id);
+    return { title: c.title, legacyShare: c.share, listed: c.comment_ids.length > 0, summary: c.summary, citedCommentIds: cited, count: members.size };
+  });
+  // Shares come from counts of comments, but only when every camp has a member list; one without would be
+  // sized by its few citations alone. Otherwise fall back to the model's own percentages (older replies), and with
+  // none of those, to zeros, which the page shows as "too few comments to split" rather than an invented split.
+  const counted = camps.length > 0 && camps.every((c) => c.listed);
+  const shares = counted ? sharesFromCounts(camps.map((c) => c.count)) : legacyShares(camps.map((c) => c.legacyShare));
+  const out = camps.map((c, i) => ({
+    title: c.title, share: shares[i], summary: c.summary, citedCommentIds: c.citedCommentIds,
+    ...(counted ? { count: c.count } : {}),
+  }));
   return {
     oneLiner: raw.one_liner,
     // with no article text given, any TL;DR or key points are invented: drop them
     articleTldr: hasArticle ? raw.article_tldr ?? null : null,
     keyPoints: hasArticle ? raw.key_points : [],
-    camps,
-    disagreements: camps.length ? raw.disagreements : [],
+    camps: out,
+    disagreements: out.length ? raw.disagreements : [],
     shapeTag: raw.shape_tag,
   };
+}
+
+/** Normalise model-guessed percentages to sum to 100. All zero (explicitly) splits evenly; none given at all gives zeros. */
+function legacyShares(raw: (number | undefined)[]): number[] {
+  if (!raw.length) return [];
+  if (raw.every((r) => r === undefined)) return raw.map(() => 0);
+  const v = raw.map((r) => r ?? 0);
+  const total = v.reduce((a, b) => a + b, 0);
+  if (total <= 0) { const even = Math.floor(100 / v.length); return v.map((_, i) => (i === 0 ? 100 - even * (v.length - 1) : even)); }
+  const s = v.map((r) => Math.round((r / total) * 100));
+  s[0] += 100 - s.reduce((a, b) => a + b, 0);
+  return s;
 }

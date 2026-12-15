@@ -3,7 +3,7 @@ import { Inter, Inter_Tight, JetBrains_Mono, Source_Serif_4 } from "next/font/go
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl, jsonLd, FEED_TYPES } from "@/lib/site";
 
 // Self-hosted at build time by next/font, so visitors' browsers never call Google Fonts.
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" });
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   robots: { index: true, follow: true, "max-image-preview": "large" },
-  alternates: { types: { "application/atom+xml": "/feed.xml" } },
+  alternates: { types: FEED_TYPES },
   openGraph: { type: "website", siteName: SITE_NAME, title: SITE_NAME, description: SITE_DESCRIPTION },
   twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
 };
