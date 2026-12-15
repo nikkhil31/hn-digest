@@ -10,8 +10,9 @@ import { KeyPoints } from "@/components/KeyPoints";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { MoreStories } from "@/components/MoreStories";
 import { ShareButton } from "@/components/ShareButton";
-import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME } from "@/lib/site";
+import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME, FEED_TYPES } from "@/lib/site";
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
+import { campDisplay } from "@/lib/camps";
 
 export const revalidate = 300;
 export const dynamicParams = true;
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     // absolute: the suffix already says what the page is, and the site-name template would push it past TITLE_MAX
     title: { absolute: storyTitle(d.story.title) },
     description: desc,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: FEED_TYPES },
     // A story with no digest is only a title and a comment tree: keep it out of the index.
     robots: desc ? undefined : { index: false, follow: true },
     openGraph: {
@@ -56,6 +57,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   for (const t of cited) if (!campOf.has(t.commentId)) campOf.set(t.commentId, t.campIndex);
   const citedIds = new Set(cited.map((t) => t.commentId));
   const camps = digest?.camps ?? [];
+  const split = campDisplay(camps, digest?.commentsRead);
   const keyPoints = digest?.keyPoints ?? [];
   const hnUrl = `https://news.ycombinator.com/item?id=${story.hnId}`;
   const maxDepth = comments.reduce((m, c) => Math.max(m, c.depth + 1), 0);
@@ -135,6 +137,9 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <Provenance model={digest!.model} read={digest!.commentsRead} at={digest!.createdAt} />
               </section>
             )}
+          </div>
+
+          <div className="sg-after">
             {hasDigest && (
               <section className="panel" aria-label="Email newsletter" style={{ marginTop: 24 }}>
                 <p style={{ margin: "0 0 10px", fontWeight: 600 }}>Get stories like this by email</p>
@@ -146,21 +151,26 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
 
           <aside className="sg-side" aria-label="Where the thread splits">
             {shape && comments.length > 1 && (
-              <section className="panel" style={{ marginBottom: 16 }}>
+              <section className="panel shape-panel" style={{ marginBottom: 16 }}>
                 <ThreadShape activity={shape} postedAt={story.createdAt} tag={digest?.shapeTag ?? null} full />
               </section>
             )}
             {camps.length > 0 && (
               <section className="ai-panel">
-                <h2 className="ai-kicker" style={{ marginBottom: 12 }}>Camps · {camps.length}</h2>
-                <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, marginBottom: 16 }}>
-                  {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
-                </div>
+                <h2 className="ai-kicker" style={{ marginBottom: 12 }}>Camps · {camps.length}{split.mode === "percent" ? ` · ${split.label}` : ""}</h2>
+                {split.mode === "percent" ? (
+                  <div aria-hidden="true" style={{ display: "flex", gap: 2, height: 8, marginBottom: 16 }}>
+                    {camps.map((c, i) => <span key={i} className={CAMP_CLASS[i]} style={{ width: `${c.share}%`, borderRadius: 2 }} />)}
+                  </div>
+                ) : (
+                  <p className="muted" style={{ margin: "0 0 16px", fontSize: 13 }}>Too few comments to split into shares.</p>
+                )}
                 <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 20 }}>
                   {camps.map((c, i) => (
                     <li key={i}>
                       <p style={{ margin: 0, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
-                        <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title}<span className="mono muted" style={{ marginLeft: "auto", fontWeight: 400 }}>{c.share}%</span>
+                        <span className={`chip ${CAMP_CLASS[i]}`}>{CAMP_LETTERS[i]}</span>{c.title}{split.mode === "percent" ? <span className="mono muted" style={{ marginLeft: "auto", fontWeight: 400 }}>{c.share}%</span>
+                          : split.mode === "counts" && <span className="mono muted" style={{ marginLeft: "auto", fontWeight: 400 }}>{c.count} of {split.read} comments</span>}
                       </p>
                       <p className="ai-text" style={{ margin: "4px 0", fontSize: 16 }}>{c.summary}</p>
                       <p style={{ margin: 0, fontSize: 13 }}>

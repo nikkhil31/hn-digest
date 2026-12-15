@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FEED_TYPES } from "@/lib/site";
 import { Header } from "@/components/Header";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { ScheduleText } from "@/components/ScheduleText";
@@ -6,7 +7,7 @@ import { ScheduleText } from "@/components/ScheduleText";
 export const metadata: Metadata = {
   title: "Get HN Digest by email",
   description: "The top 10 Hacker News stories with AI digests, by email, daily or every Sunday. No tracking pixels, one-click unsubscribe.",
-  alternates: { canonical: "/subscribe" },
+  alternates: { canonical: "/subscribe", types: FEED_TYPES },
 };
 
 const RESULTS: Record<string, string> = {

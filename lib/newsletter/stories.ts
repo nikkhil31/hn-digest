@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { digests, newsletterIssues, stories, type Frequency, type KeyPoint } from "@/lib/db/schema";
 import { leadText } from "@/lib/keypoints";
+import { MIN_SPLIT_COMMENTS } from "@/lib/camps";
 import { ISSUE_STORIES } from "./config";
 
 export type IssueStory = {
@@ -16,7 +17,8 @@ export function keyPointText(k: KeyPoint): string {
 type Row = { story: typeof stories.$inferSelect; digest: typeof digests.$inferSelect };
 
 export function toIssueStory({ story, digest }: Row): IssueStory {
-  const biggest = [...(digest.camps ?? [])].sort((a, b) => b.share - a.share)[0];
+  // a split from a handful of comments is noise: leave it out of the issue
+  const biggest = (digest.commentsRead ?? 0) >= MIN_SPLIT_COMMENTS ? [...(digest.camps ?? [])].sort((a, b) => b.share - a.share)[0] : undefined;
   return {
     id: story.hnId, title: story.title, domain: story.domain, points: story.points, commentCount: story.commentCount,
     oneLiner: digest.oneLiner ?? "",

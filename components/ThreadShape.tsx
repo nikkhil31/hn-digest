@@ -2,7 +2,7 @@ import type { Activity } from "@/lib/db/queries";
 
 const TAGS: Record<string, { hint: string; icon: React.ReactNode }> = {
   Early: { hint: "Young thread, still filling in.", icon: <path d="M3 13c0-4 3-7 7-7M3 13h0M7 13c0-2 1-4 3-5" /> },
-  Contested: { hint: "Long back-and-forth between camps.", icon: <path d="M3 5h9l-2.5-2.5M13 11H4l2.5 2.5" /> },
+  Deep: { hint: "Long chains of replies.", icon: <path d="M3 5h9l-2.5-2.5M13 11H4l2.5 2.5" /> },
   "Wide and flat": { hint: "Many top-level replies, little back-and-forth.", icon: <path d="M2 4h12M2 8h12M2 12h12" /> },
   Steady: { hint: "Even pace, no big spikes.", icon: <path d="M1.5 8h3l2-3 3 6 2-3h3" /> },
 };
@@ -21,7 +21,9 @@ const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n =
  * Comment volume over time. Bars and depth are computed from HN timestamps (neutral ink, not AI).
  * The shape label is chosen by the AI, so it alone wears the green AI treatment.
  */
-export function ThreadShape({ activity, postedAt, tag, full = false }: { activity: Activity; postedAt: Date; tag: string | null; full?: boolean }) {
+export function ThreadShape({ activity, postedAt, tag: rawTag, full = false }: { activity: Activity; postedAt: Date; tag: string | null; full?: boolean }) {
+  // "Contested" is a retired label (it was on every thread): digests made before the change still hold it
+  const tag = rawTag === "Contested" ? null : rawTag;
   const { bins, maxDepth, total, first, last } = activity;
   const max = Math.max(...bins, 1);
   const peak = bins.indexOf(max);

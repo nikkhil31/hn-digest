@@ -1,7 +1,7 @@
 import { digestedStories } from "@/lib/db/queries";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl, storyPath, xml } from "@/lib/site";
 
-export const revalidate = 1800;
+export const revalidate = 300;
 
 export async function GET() {
   const base = siteUrl();

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/Header";
-import { REPO_URL } from "@/lib/site";
+import { REPO_URL, FEED_TYPES } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "How digests are made",
   description: "How HN Digest builds its AI digests: what the model reads, which model is used, and where it can be wrong.",
-  alternates: { canonical: "/about" },
+  alternates: { canonical: "/about", types: FEED_TYPES },
   openGraph: { type: "website", siteName: "HN Digest", url: "/about", title: "How digests are made · HN Digest", description: "How HN Digest builds its AI digests: what the model reads, which model is used, and where it can be wrong." },
   twitter: { card: "summary_large_image", title: "How digests are made · HN Digest" },
 };
@@ -26,7 +26,7 @@ export default function About() {
         <h2 className="disp">The model</h2>
         <p>Digests are written by Google Gemini Flash-Lite, through a free API quota. We cap the number of digests per day, so busy days may show &ldquo;Digest queued&rdquo; for a while. Top stories are digested first. On this free tier, Google may use what the model reads and writes to improve its products. The model only reads public Hacker News stories, comments and the linked articles.</p>
         <h2 className="disp">Camps</h2>
-        <p>Camps are groups of comments that hold a similar position. The percentage is the model&rsquo;s estimate of each group&rsquo;s share of the discussion. Every camp links to comments it cites, and we drop citations that do not exist.</p>
+        <p>Camps are groups of comments that hold a similar position. The model lists which comments belong to each camp and we count them, so the percentage is a real share of the comments it read, not a guess. Threads with fewer than 15 comments show no percentages. Every camp links to comments it cites, and we drop citations that do not exist.</p>
         <h2 className="disp">Limits</h2>
         <p>AI can be wrong, miss nuance, or misread sarcasm. Paywalled, PDF and unreadable articles are marked, and the digest then covers the discussion only. Always check the source. Lists refresh every 30 minutes.</p>
         <h2 className="disp" id="privacy">Email newsletter and privacy</h2>

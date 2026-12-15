@@ -34,7 +34,7 @@ async function handle(req: Request) {
         generate: geminiGenerate(key), now: () => new Date(),
       }, { runId });
       console.log(`[refresh] finished ok=${summary.ok} stories=${summary.storiesSeen} digests=${summary.digestsMade}`);
-      for (const p of ["/", "/new", "/best", "/about"]) revalidatePath(p);
+      for (const p of ["/", "/new", "/best", "/about", "/feed.xml"]) revalidatePath(p);
       revalidatePath("/s/[id]", "page");
     } catch (e) {
       console.error("[refresh] run failed", e);

@@ -40,7 +40,8 @@ export const comments = pgTable(
   (t) => [index("comments_story_id").on(t.storyId)],
 );
 
-export type Camp = { title: string; share: number; summary: string; citedCommentIds: number[] };
+/** `count` is the number of comments the model put in the camp; digests made before it existed have none. */
+export type Camp = { title: string; share: number; summary: string; citedCommentIds: number[]; count?: number };
 export type Disagreement = { topic: string; a: string; b: string };
 /** Bold lead + one sentence. Older digests hold plain strings. */
 export type KeyPoint = string | { lead: string; text: string };

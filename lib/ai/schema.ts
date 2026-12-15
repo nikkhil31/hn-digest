@@ -1,5 +1,6 @@
 import type { KeyPoint } from "../db/schema";
 import { z } from "zod";
+import { sharesFromCounts } from "../camps";
 
 /*
  * Model output is untrusted too: a successful injection shows up here. The schema is lenient about
@@ -57,8 +58,10 @@ const lenientArray = <T extends z.ZodTypeAny>(item: T, max: number) =>
 
 const campSchema = z.object({
   title: text(80).pipe(z.string().min(1)),
+  // Legacy: the model used to guess a share. It now lists member comments and we count them, so this is only a fallback.
   share: z.union([z.number(), z.string().regex(/^\s*\d+(\.\d+)?\s*%?\s*$/).transform((s) => parseFloat(s))])
-    .pipe(z.number().min(0).max(100)).transform(Math.round),
+    .pipe(z.number().min(0).max(100)).transform(Math.round).optional().catch(undefined),
+  comment_ids: lenientArray(intId, 150),
   summary: text(500).pipe(z.string().min(1)),
   cited_comment_ids: lenientArray(intId, 6).transform((ids) => [...new Set(ids)].slice(0, 3)),
 });
@@ -84,7 +87,8 @@ export function keyPointText(k: KeyPoint): string {
   return typeof k === "string" ? k : `${k.lead}: ${k.text}`;
 }
 
-export const SHAPE_TAGS = ["Early", "Contested", "Wide and flat", "Steady"] as const;
+/** Labels the model may choose. "Contested" was retired: it described camps, not shape, and the model put it on every thread. */
+export const SHAPE_TAGS = ["Early", "Deep", "Wide and flat", "Steady"] as const;
 
 export const digestSchema = z.object({
   one_liner: text(220).pipe(z.string().min(1)),
@@ -116,11 +120,11 @@ export const DIGEST_JSON_SCHEMA = {
         type: "object",
         properties: {
           title: { type: "string" },
-          share: { type: "integer" },
+          comment_ids: { type: "array", items: { type: "integer" }, maxItems: 150 },
           summary: { type: "string" },
           cited_comment_ids: { type: "array", items: { type: "integer" }, maxItems: 3 },
         },
-        required: ["title", "share", "summary", "cited_comment_ids"],
+        required: ["title", "comment_ids", "summary", "cited_comment_ids"],
       },
     },
     disagreements: {
@@ -224,37 +228,51 @@ export type CleanDigest = {
   oneLiner: string;
   articleTldr: string | null;
   keyPoints: KeyPoint[];
-  camps: { title: string; share: number; summary: string; citedCommentIds: number[] }[];
+  camps: { title: string; share: number; summary: string; citedCommentIds: number[]; count?: number }[];
   disagreements: { topic: string; a: string; b: string }[];
   shapeTag: string;
 };
 
 /** Validate citations against real comment ids, drop bad ones, renormalise shares to 100. */
 export function cleanDigest(raw: RawDigest, validIds: Set<number>, hasArticle = true): CleanDigest {
+  const claimed = new Set<number>();
   let camps = raw.camps
-    .map((c) => ({
-      title: c.title, share: c.share, summary: c.summary,
-      citedCommentIds: c.cited_comment_ids.filter((id) => validIds.has(id)),
-    }))
+    .map((c) => {
+      const cited = c.cited_comment_ids.filter((id) => validIds.has(id));
+      // members: the comments the model put in this camp (real ids only, each in one camp) plus its citations
+      const members = new Set<number>();
+      for (const id of [...cited, ...c.comment_ids]) if (validIds.has(id) && !claimed.has(id)) members.add(id);
+      for (const id of members) claimed.add(id);
+      return { title: c.title, legacyShare: c.share ?? 0, summary: c.summary, citedCommentIds: cited, count: members.size };
+    })
     .filter((c) => c.citedCommentIds.length > 0);
   if (camps.length < 2) camps = []; // a single "camp" is not a split; save without camps
-  const total = camps.reduce((s, c) => s + c.share, 0);
-  if (camps.length && total > 0) {
-    camps = camps.map((c) => ({ ...c, share: Math.round((c.share / total) * 100) }));
-    const diff = 100 - camps.reduce((s, c) => s + c.share, 0);
-    camps[0].share += diff;
-  } else if (camps.length) {
-    // all shares zero: split evenly rather than render empty bars
-    const even = Math.floor(100 / camps.length);
-    camps = camps.map((c, i) => ({ ...c, share: i === 0 ? 100 - even * (camps.length - 1) : even }));
-  }
+  // Shares come from counts of comments. Only if the model gave no member lists at all do we trust its own percentages.
+  const modelListed = raw.camps.some((c) => c.comment_ids.length > 0);
+  let shares: number[];
+  if (modelListed) shares = sharesFromCounts(camps.map((c) => c.count));
+  else shares = legacyShares(camps.map((c) => c.legacyShare));
+  const out = camps.map((c, i) => ({
+    title: c.title, share: shares[i], summary: c.summary, citedCommentIds: c.citedCommentIds,
+    ...(modelListed ? { count: c.count } : {}),
+  }));
   return {
     oneLiner: raw.one_liner,
     // with no article text given, any TL;DR or key points are invented: drop them
     articleTldr: hasArticle ? raw.article_tldr ?? null : null,
     keyPoints: hasArticle ? raw.key_points : [],
-    camps,
+    camps: out,
     disagreements: camps.length ? raw.disagreements : [],
     shapeTag: raw.shape_tag,
   };
+}
+
+/** Normalise model-guessed percentages to sum to 100; all zero splits evenly. */
+function legacyShares(raw: number[]): number[] {
+  const total = raw.reduce((a, b) => a + b, 0);
+  if (!raw.length) return [];
+  if (total <= 0) { const even = Math.floor(100 / raw.length); return raw.map((_, i) => (i === 0 ? 100 - even * (raw.length - 1) : even)); }
+  const s = raw.map((r) => Math.round((r / total) * 100));
+  s[0] += 100 - s.reduce((a, b) => a + b, 0);
+  return s;
 }

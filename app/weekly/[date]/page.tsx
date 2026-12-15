@@ -6,7 +6,7 @@ import { KeyPoints } from "@/components/KeyPoints";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { weekRange } from "@/lib/newsletter/render";
 import { sentWeeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
-import { storyPath } from "@/lib/site";
+import { storyPath, FEED_TYPES } from "@/lib/site";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
