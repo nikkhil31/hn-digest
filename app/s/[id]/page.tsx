@@ -165,7 +165,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 ) : (
                   <p className="muted" style={{ margin: "0 0 16px", fontSize: 13 }}>
                     {split.mode === "counts" && split.reason === "few-placed"
-                      ? `Only ${split.placed} of ${split.read} comments clearly took a side, too few to size the camps.`
+                      ? `Only ${split.placed} of ${split.read} comments were placed in camps, too few to size them.`
                       : "Too few comments to split into shares."}
                   </p>
                 )}
