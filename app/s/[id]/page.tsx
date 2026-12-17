@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { storyPage, storyLinks, lastGoodRun, shapeOf } from "@/lib/db/queries";
+import { storyPage, storyLinks, shapeOf } from "@/lib/db/queries";
 import { Header } from "@/components/Header";
 import { CommentTree } from "@/components/CommentTree";
 import { ThreadShape } from "@/components/ThreadShape";
@@ -14,7 +14,8 @@ import { httpUrl, jsonLd, siteUrl, storyPath, storyTitle, SITE_NAME, FEED_TYPES 
 import { CAMP_CLASS, CAMP_LETTERS, age } from "@/lib/format";
 import { campDisplay } from "@/lib/camps";
 
-export const revalidate = 300;
+// New digests are revalidated by /api/refresh; the timer only covers points, counts and ages (issue #42).
+export const revalidate = 21600;
 export const dynamicParams = true;
 
 export async function generateStaticParams() { return []; }
@@ -52,7 +53,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   if (!d) notFound();
   const { story, digest, comments, cited } = d;
   // links to other stories are extra: a failure here must not take the story page down
-  const [run, links] = await Promise.all([lastGoodRun().catch(() => null), storyLinks(story).catch(() => null)]);
+  const links = await storyLinks(story).catch(() => null);
   const campOf = new Map<number, number>();
   for (const t of cited) if (!campOf.has(t.commentId)) campOf.set(t.commentId, t.campIndex);
   const citedIds = new Set(cited.map((t) => t.commentId));
@@ -84,7 +85,8 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />}
-      <Header lastRun={run?.finishedAt ?? null} />
+      {/* no "Updated N min ago" here: this page is cached for hours, so the line would be wrong */}
+      <Header />
       <main id="main" className="wrap" style={{ paddingTop: 32, paddingBottom: 48 }}>
         <p className="back"><Link href="/">← Top stories</Link></p>
         <h1 className="disp" style={{ margin: 0, fontSize: 30, lineHeight: 1.2, letterSpacing: "-.02em" }}>{story.title}</h1>

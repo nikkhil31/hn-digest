@@ -24,6 +24,8 @@ export type RunSummary = {
   storiesSeen: number; digestsMade: number; aiCalls: number; errors: string[]; ok: boolean; skipped?: boolean;
   /** Why AI work stopped early without a failure: a rate limit, not an error. */
   paused?: "minute-limit" | "daily-limit" | "deadline";
+  /** Stories whose page or share card may now read differently (digest, comments or failure written). */
+  changedIds: number[];
 };
 
 const PRIORITY: Feed[] = ["top", "best", "new"];
@@ -69,9 +71,11 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
   const log = (m: string) => console.log(`[refresh] +${deps.now().getTime() - started}ms ${m}`);
   const runId = opts.runId !== undefined ? opts.runId : await q.startRun(deps.now());
   if (runId === null) {
-    return { storiesSeen: 0, digestsMade: 0, aiCalls: 0, errors: ["another refresh run is in progress"], ok: false, skipped: true };
+    return { storiesSeen: 0, digestsMade: 0, aiCalls: 0, errors: ["another refresh run is in progress"], ok: false, skipped: true, changedIds: [] };
   }
   const errors: string[] = [];
+  // added before each write: an extra revalidation is cheap, a missed one leaves a stale page for hours
+  const changed = new Set<number>();
   const usage: Usage = await q.usageToday(deps.now());
   const before = { ...usage, byFeed: { ...usage.byFeed } };
   const spent = () => ({
@@ -160,6 +164,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
     const stop = () => halt || !!paused || deps.now().getTime() > deadline;
 
     const saveOne = async (p: Prepared, d: CleanDigest, tokensIn: number, tokensOut: number) => {
+      changed.add(p.item.id);
       await q.saveDigest({
         storyId: p.item.id, status: p.articleOk ? "ready" : "article_unreadable",
         oneLiner: d.oneLiner, articleTldr: d.articleTldr, keyPoints: d.keyPoints,
@@ -184,10 +189,14 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
           deps.fetchArticle(item.url),
         ]), Math.min(15_000, remaining), "comments/article fetch");
         log(`story ${item.id} fetched`);
-        if (comments.length) await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
+        if (comments.length) {
+          changed.add(item.id);
+          await q.saveComments(comments.map((c) => ({ ...c, storyId: item.id })));
+        }
         const picked = selectComments(comments.map((c) => ({ ...c })));
         const articleText = article.ok ? article.text : null;
         if (!articleText && picked.length === 0) {
+          changed.add(item.id);
           await q.saveDigest({ storyId: item.id, status: "article_unreadable", commentCountAtDigest: commentCount, commentsRead: 0, model: null });
           digestsMade++;
           return null;
@@ -196,6 +205,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
       } catch (e) {
         errors.push(`story ${item.id}: ${msg(e)}`);
         log(`story ${item.id} failed: ${msg(e).slice(0, 200)}`);
+        changed.add(item.id);
         try { await q.markFailed(item.id, ex?.failCount ?? 0, commentCount); } catch { /* keep going */ }
         return null;
       }
@@ -256,6 +266,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
             if (++transientCount >= MAX_TRANSIENT_PER_RUN) { errors.push("gemini unavailable, stopping run"); halt = true; }
             return;
           }
+          changed.add(p.item.id);
           try { await q.markFailed(p.item.id, p.ex?.failCount ?? 0, p.commentCount); } catch { /* keep going */ }
           return;
         }
@@ -301,6 +312,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
           try { await saveOne(p, r.digest, Math.round(out.tokensIn / batch.length), Math.round(out.tokensOut / batch.length)); }
           catch (e) {
             errors.push(`story ${p.item.id}: ${msg(e)}`);
+            changed.add(p.item.id);
             try { await q.markFailed(p.item.id, p.ex?.failCount ?? 0, p.commentCount); } catch { /* keep going */ }
           }
         }
@@ -345,7 +357,7 @@ export async function runRefresh(deps: Deps, opts: { budgetMs?: number; runId?: 
   await q.finishRun(runId, {
     storiesSeen, digestsMade, aiCalls, aiCallsByFeed: byFeed, errors: errors.slice(0, 50), ok,
   });
-  return { storiesSeen, digestsMade, aiCalls, errors, ok, ...(paused ? { paused } : {}) };
+  return { storiesSeen, digestsMade, aiCalls, errors, ok, changedIds: [...changed], ...(paused ? { paused } : {}) };
 }
 
 function msg(e: unknown) { return e instanceof Error ? e.message : String(e); }

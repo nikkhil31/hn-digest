@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: SITE_NAME, url: "/", title: HOME_TITLE, description: DESCRIPTION },
   twitter: { card: "summary_large_image", title: HOME_TITLE, description: DESCRIPTION },
 };
-export const revalidate = 300;
+export const revalidate = 1800;
 export default function Page() {
   return <FeedPage feed="top" />;
 }
