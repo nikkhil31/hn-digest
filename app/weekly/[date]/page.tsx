@@ -8,7 +8,7 @@ import { weekRange } from "@/lib/newsletter/render";
 import { sentWeeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
 import { storyPath, FEED_TYPES } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 export const dynamicParams = true;
 export async function generateStaticParams() { return []; }
 

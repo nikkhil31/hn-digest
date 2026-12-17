@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { after, NextResponse } from "next/server";
 import { isAuthorized, MIN_SECRET_LENGTH, secretTooShort } from "@/lib/auth";
 import { claimRun, releaseRun, runRefresh } from "@/lib/refresh/run";
+import { LIST_PATHS, pathsToRevalidate } from "@/lib/refresh/revalidate";
 import { fetchFeedIds, fetchItem } from "@/lib/hn/firebase";
 import { fetchComments } from "@/lib/hn/algolia";
 import { fetchArticle } from "@/lib/article/extract";
@@ -33,11 +34,12 @@ async function handle(req: Request) {
         fetchFeedIds, fetchItem, fetchComments, fetchArticle,
         generate: geminiGenerate(key), now: () => new Date(),
       }, { runId });
-      console.log(`[refresh] finished ok=${summary.ok} stories=${summary.storiesSeen} digests=${summary.digestsMade}`);
-      for (const p of ["/", "/new", "/best", "/about", "/feed.xml"]) revalidatePath(p);
-      revalidatePath("/s/[id]", "page");
+      console.log(`[refresh] finished ok=${summary.ok} stories=${summary.storiesSeen} digests=${summary.digestsMade} changed=${summary.changedIds.length}`);
+      for (const p of pathsToRevalidate(summary.changedIds)) revalidatePath(p);
     } catch (e) {
       console.error("[refresh] run failed", e);
+      // the run may have saved stories before it failed; the lists at least should show them
+      for (const p of LIST_PATHS) revalidatePath(p);
     } finally {
       await releaseRun(runId).catch(() => {});
     }

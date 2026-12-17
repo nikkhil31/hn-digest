@@ -9,6 +9,7 @@ import { runRefresh, type Deps } from "@/lib/refresh/run";
 import { CALL_GAP_MS, DAILY_CAP, FIRST_DIGEST_RESERVE, SOFT_LIMITS } from "@/lib/ai/budget";
 import { RateLimitError, TransientAIError, parseRateLimit } from "@/lib/ai/gemini";
 import { GET } from "@/app/api/refresh/route";
+import { revalidatePath } from "next/cache";
 
 // after() only works inside a request; capture its callbacks so tests can run them
 const afterTasks: Array<() => Promise<void>> = [];
@@ -63,6 +64,32 @@ describe("refresh run", () => {
   });
 
   const ok = () => ({ text: goodJson([11, 12]), tokensIn: 1, tokensOut: 1 });
+  const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
+
+  describe("changed ids (what gets revalidated)", () => {
+    it("lists digested stories, and nothing on a run that writes nothing", async () => {
+      expect(sorted((await runRefresh(deps())).changedIds)).toEqual([1, 2]);
+      expect((await runRefresh(deps())).changedIds).toEqual([]);
+    });
+
+    it("includes an unreadable story saved without an AI call", async () => {
+      const r = await runRefresh(deps({
+        items: { 1: item(1, { descendants: 0 }) }, top: [1], fetchArticle: async () => ({ ok: false, reason: "paywall" }),
+      }));
+      expect(r.changedIds).toEqual([1]);
+    });
+
+    it("includes a failed story, even with no comments saved", async () => {
+      const r = await runRefresh(deps({ items: { 1: item(1) }, top: [1], fetchComments: async () => { throw new Error("algolia down"); } }));
+      expect(r.changedIds).toEqual([1]);
+      expect((await db.select().from(schema.digests))[0].status).toBe("failed");
+    });
+
+    it("includes a story whose comments were saved although the model was unavailable", async () => {
+      const r = await runRefresh(deps({ items: { 1: item(1) }, top: [1], generate: async () => { throw new TransientAIError("503"); } }));
+      expect(r.changedIds).toEqual([1]);
+    });
+  });
 
   it("a per-minute 429 waits, retries the same story, and does not count a failure", async () => {
     let n = 0;
@@ -207,6 +234,7 @@ describe("refresh run", () => {
       const rows = await db.select().from(schema.digests);
       expect(rows).toHaveLength(5);
       expect(rows.find((d) => d.storyId === 2)!.oneLiner).toBe("digest 2");
+      expect(sorted(r.changedIds)).toEqual(ids);
       expect(rows.every((d) => d.tokensIn === 100 || d.tokensIn === 10)).toBe(true);
     });
 
@@ -437,6 +465,13 @@ describe("refresh run", () => {
       await afterTasks[0](); // feed fetch is mocked to fail; the run must still be closed
       const rows = await db.select().from(schema.refreshRuns);
       expect(rows.every((r) => r.finishedAt !== null)).toBe(true);
+    });
+
+    it("revalidates the list pages, never the whole story route", async () => {
+      vi.mocked(revalidatePath).mockClear();
+      await call();
+      await afterTasks[0]();
+      expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/"], ["/new"], ["/best"], ["/feed.xml"]]);
     });
 
     it("keeps 401 and the short-secret 500 ahead of the lock", async () => {
