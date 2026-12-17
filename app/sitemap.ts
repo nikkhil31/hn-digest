@@ -3,7 +3,7 @@ import { digestedStories } from "@/lib/db/queries";
 import { sentWeeklyIssues } from "@/lib/newsletter/stories";
 import { siteUrl, storyPath } from "@/lib/site";
 
-export const revalidate = 21600;
+export const revalidate = 1800;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();

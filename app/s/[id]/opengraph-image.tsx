@@ -6,11 +6,11 @@ export const alt = "HN Digest story card";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 // /api/refresh revalidates the card when its digest changes.
-export const revalidate = 604800;
+export const revalidate = 86400;
 export const dynamicParams = true;
 export async function generateStaticParams() { return []; }
 
-// A database error must fail the request, not be cached for a week as the generic card.
+// A database error must fail the request, not be cached for a day as the generic card.
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   const d = Number.isInteger(id) && id > 0 ? await storyCard(id) : null;

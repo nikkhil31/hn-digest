@@ -5,7 +5,7 @@ import { Header } from "@/components/Header";
 import { sentWeeklyIssues } from "@/lib/newsletter/stories";
 import { weekRange } from "@/lib/newsletter/render";
 
-export const revalidate = 86400;
+export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Weekly archive",
   description: "Every weekly HN Digest issue: the top 10 Hacker News stories of the week, with AI digests.",
