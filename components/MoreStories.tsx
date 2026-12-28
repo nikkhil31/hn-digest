@@ -21,9 +21,9 @@ export function MoreStories({ prev, next, sameDay, day }: Props) {
           <h2 id="more-h" className="disp" style={{ fontSize: 22, margin: "0 0 8px" }}>More from {dayLabel}</h2>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, borderTop: "1px solid var(--line)" }}>
             {sameDay.map((s) => (
-              <li key={s.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}>
-                <Link className="tl" href={storyPath(s.id)} style={{ fontWeight: 600 }}>{s.title}</Link>
-                {s.oneLiner && <p className="ai-text" style={{ margin: "4px 0 0", fontSize: 15 }}>{s.oneLiner}</p>}
+              <li key={s.id} style={{ borderBottom: "1px solid var(--line)" }}>
+                {/* titles only: the same one-liners on every page of a day read as duplicate text (issue #48) */}
+                <Link className="tl more-link" href={storyPath(s.id)}>{s.title}</Link>
               </li>
             ))}
           </ul>

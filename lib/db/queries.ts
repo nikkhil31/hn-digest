@@ -115,12 +115,25 @@ export async function storyPage(id: number) {
   const [story] = await db().select().from(stories).where(eq(stories.hnId, id)).limit(1);
   if (!story) return null;
   const [digest] = await db().select().from(digests).where(eq(digests.storyId, id)).limit(1);
-  const cs = await db().select().from(comments).where(eq(comments.storyId, id)).orderBy(asc(comments.hnId));
+  // times and depths only: the page shows the text of cited comments, not of the whole thread
+  const cs = await db().select({ createdAt: comments.createdAt, depth: comments.depth }).from(comments).where(eq(comments.storyId, id));
   const tags = await db().select().from(commentCamps).where(eq(commentCamps.storyId, id));
-  return { story, digest: digest ?? null, comments: cs, cited: tags };
+  const ids = [...new Set(tags.map((t) => t.commentId))];
+  const citedComments = ids.length === 0 ? [] : await db().select().from(comments)
+    .where(and(eq(comments.storyId, id), inArray(comments.hnId, ids))).orderBy(asc(comments.hnId));
+  return { story, digest: digest ?? null, comments: cs, cited: tags, citedComments };
 }
 
-export type StoryLink = { id: number; title: string; oneLiner: string | null; rank?: number };
+/** Every comment of a story with its text, for /api/story/[id]/comments. */
+export async function storyThread(id: number) {
+  const [cs, cited] = await Promise.all([
+    db().select().from(comments).where(eq(comments.storyId, id)).orderBy(asc(comments.hnId)),
+    db().select().from(commentCamps).where(eq(commentCamps.storyId, id)),
+  ]);
+  return { comments: cs, cited };
+}
+
+export type StoryLink = { id: number; title: string; rank?: number };
 
 /** Start of the UTC day that holds d. */
 export function utcDay(d: Date): Date {
@@ -136,15 +149,15 @@ export async function storyLinks(story: { hnId: number; createdAt: Date }, limit
     .where(and(eq(feedRanks.feed, "top"), eq(feedRanks.storyId, story.hnId))).limit(1);
   let prev: StoryLink | null = null, next: StoryLink | null = null;
   if (mine) {
-    const around = await db().select({ id: stories.hnId, title: stories.title, oneLiner: digests.oneLiner, rank: feedRanks.rank })
-      .from(feedRanks).innerJoin(stories, eq(feedRanks.storyId, stories.hnId)).leftJoin(digests, eq(digests.storyId, stories.hnId))
+    const around = await db().select({ id: stories.hnId, title: stories.title, rank: feedRanks.rank })
+      .from(feedRanks).innerJoin(stories, eq(feedRanks.storyId, stories.hnId))
       .where(and(eq(feedRanks.feed, "top"), inArray(feedRanks.rank, [mine.rank - 1, mine.rank + 1])));
     prev = around.find((r) => r.rank === mine.rank - 1) ?? null;
     next = around.find((r) => r.rank === mine.rank + 1) ?? null;
   }
   const day = utcDay(story.createdAt);
   const skip = [story.hnId, ...(prev ? [prev.id] : []), ...(next ? [next.id] : [])];
-  const sameDay: StoryLink[] = await db().select({ id: stories.hnId, title: stories.title, oneLiner: digests.oneLiner })
+  const sameDay: StoryLink[] = await db().select({ id: stories.hnId, title: stories.title })
     .from(digests).innerJoin(stories, eq(digests.storyId, stories.hnId))
     .where(and(
       sql`${digests.oneLiner} is not null`,
