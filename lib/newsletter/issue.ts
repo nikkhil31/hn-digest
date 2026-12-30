@@ -7,7 +7,7 @@ import { renderIssue, subjectFor } from "./render";
 import * as resend from "./resend";
 import { topStories, type IssueStory } from "./stories";
 
-export type IssueResult = { status: "sent" | "skipped" | "failed" | "duplicate"; reason?: string; stories?: number };
+export type IssueResult = { status: "sent" | "published" | "skipped" | "failed" | "duplicate"; reason?: string; stories?: number };
 
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -52,9 +52,19 @@ export async function sendIssue(
     // A broadcast has one body for the whole segment, so the footer link cannot carry a per-reader token. It opens the signup page
     // with the other frequency preselected; signing up again with the same address switches it. Signed links are in the welcome mail.
     const { html, text } = await renderIssue(kind, date, items, { site, switchUrl: `${site}/subscribe?switch=${kind === "daily" ? "weekly" : "daily"}` });
-    const r = await deps.send({ segmentId: segment, from: FROM, subject: subjectFor(kind, date, items[0].title), html, text, name: `${kind} ${date}` });
+    const storyIds = items.map((s) => s.id);
+    let r: { id: string };
+    try {
+      r = await deps.send({ segmentId: segment, from: FROM, subject: subjectFor(kind, date, items[0].title), html, text, name: `${kind} ${date}` });
+    } catch (e) {
+      // A weekly issue is also a page on the site, so it is published even when nobody gets it by email.
+      if (kind !== "weekly" || !resend.isEmptySegment(e)) throw e;
+      console.warn("[newsletter] the Weekly segment has no contacts: issue published on the site only");
+      await close(id, { status: "published", note: "no weekly readers, not emailed", storyIds, sentAt: new Date() });
+      return { status: "published", reason: "no weekly readers", stories: items.length };
+    }
     sent = true;
-    await close(id, { status: "sent", resendBroadcastId: r.id, storyIds: items.map((s) => s.id), sentAt: new Date() });
+    await close(id, { status: "sent", resendBroadcastId: r.id, storyIds, sentAt: new Date() });
     return { status: "sent", stories: items.length };
   } catch (e) {
     console.error("[newsletter] send failed", e);

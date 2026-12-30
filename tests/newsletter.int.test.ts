@@ -3,10 +3,12 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { readdirSync, readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { setDbForTests } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 
-vi.mock("@/lib/newsletter/resend", () => ({
+vi.mock("@/lib/newsletter/resend", async (original) => ({
+  ...(await original<typeof import("@/lib/newsletter/resend")>()),
   addContact: vi.fn(async () => "contact-1"),
   addToSegment: vi.fn(async () => ({})),
   removeFromSegment: vi.fn(async () => ({})),
@@ -21,7 +23,8 @@ import { claimMail, underRateLimit } from "@/lib/newsletter/guards";
 import { claimIssue, sendIssue } from "@/lib/newsletter/issue";
 import { applyWebhook, resubscribe, SignupLimitError, subscribe, switchFrequency, unsubscribe, findSubscriber } from "@/lib/newsletter/subscribers";
 import { GET as oneClickGet, POST as oneClickPost } from "@/app/api/newsletter/unsubscribe/route";
-import { topStories, weeklyIssue } from "@/lib/newsletter/stories";
+import { GET as newsletterGet } from "@/app/api/newsletter/route";
+import { topStories, weeklyIssue, weeklyIssues } from "@/lib/newsletter/stories";
 
 let db: ReturnType<typeof drizzle<typeof schema>>;
 
@@ -44,6 +47,10 @@ async function story(id: number, hoursAgo: number, points: number, digested = tr
   await db.insert(schema.stories).values({ hnId: id, title: `S${id}`, createdAt: new Date(NOW.getTime() - hoursAgo * 3600_000), points });
   if (digested) await db.insert(schema.digests).values({ storyId: id, status: "ready", oneLiner: `one ${id}` });
 }
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Resend's real answer for a segment nobody is in
+const emptySegment = () => new resend.ResendError(422, 'Resend POST /broadcasts 422: {"statusCode":422,"message":"The audience you are sending has no contacts. Before sending the Broadcast, add contacts to the audience","name":"validation_error"}');
 
 describe("signup", () => {
   it("adds a reader to the right segment, stores them and sends a welcome mail", async () => {
@@ -230,6 +237,35 @@ describe("issues", () => {
     expect((await db.select().from(schema.newsletterIssues))[0].note).toMatch(/recording the broadcast failed/);
     expect((await sendIssue("daily", NOW)).status).toBe("duplicate");
     expect(resend.sendBroadcast).toHaveBeenCalledOnce();
+  });
+  it("a weekly issue with no readers is still published on the site, once", async () => {
+    await story(1, 100, 10); await story(2, 5, 20);
+    vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(emptySegment());
+    expect(await sendIssue("weekly", NOW)).toEqual({ status: "published", reason: "no weekly readers", stories: 2 });
+    expect(await weeklyIssue("2026-12-20")).toMatchObject({ status: "published", storyIds: [2, 1], resendBroadcastId: null });
+    expect((await weeklyIssues()).map((i) => i.date)).toEqual(["2026-12-20"]);
+    expect((await sendIssue("weekly", NOW)).status).toBe("duplicate");
+    expect(resend.sendBroadcast).toHaveBeenCalledOnce();
+  });
+  it("other weekly send errors, and an empty daily segment, still fail and free the claim", async () => {
+    for (let i = 1; i <= 6; i++) await story(i, 2, i);
+    vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(new resend.ResendError(422, "Resend POST /broadcasts 422: invalid from"));
+    expect((await sendIssue("weekly", NOW)).status).toBe("failed");
+    vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(emptySegment());
+    expect((await sendIssue("daily", NOW)).status).toBe("failed");
+    expect(await db.select().from(schema.newsletterIssues)).toHaveLength(0);
+    expect(await weeklyIssues()).toHaveLength(0);
+  });
+  it("the weekly trigger refreshes the archive pages when an issue is published without readers", async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    try {
+      await story(1, 5, 10);
+      vi.mocked(resend.sendBroadcast).mockRejectedValueOnce(emptySegment());
+      const res = await newsletterGet(new Request("https://hndigest.app/api/newsletter?kind=weekly", { headers: { authorization: `Bearer ${process.env.NEWSLETTER_SECRET}` } }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ status: "published" });
+      expect(revalidatePath).toHaveBeenCalledWith("/weekly", "layout");
+    } finally { vi.useRealTimers(); }
   });
   it("weekly issues are stored for the archive page", async () => {
     await story(1, 100, 10); await story(2, 5, 20);

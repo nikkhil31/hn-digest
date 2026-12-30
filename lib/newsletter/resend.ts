@@ -4,6 +4,9 @@ export class ResendError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Resend refuses a broadcast to a segment with no contacts. Nothing was sent. */
+export const isEmptySegment = (e: unknown) => e instanceof ResendError && e.status === 422 && /has no contacts/i.test(e.message);
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new ResendError(500, "RESEND_API_KEY not set");

@@ -20,7 +20,7 @@ async function handle(req: Request) {
   const now = new Date();
   if (kind === "weekly" && now.getUTCDay() !== 0) return NextResponse.json({ status: "skipped", reason: "weekly issues go out on Sundays" });
   const r = await sendIssue(kind, now, { send: sendBroadcast });
-  if (r.status === "sent" && kind === "weekly") revalidatePath("/weekly", "layout");
+  if (kind === "weekly" && (r.status === "sent" || r.status === "published")) revalidatePath("/weekly", "layout");
   return NextResponse.json(r, { status: r.status === "failed" ? 502 : 200 });
 }
 export const GET = handle;

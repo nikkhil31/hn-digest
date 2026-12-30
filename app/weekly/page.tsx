@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FEED_TYPES } from "@/lib/site";
 import Link from "next/link";
 import { Header } from "@/components/Header";
-import { sentWeeklyIssues } from "@/lib/newsletter/stories";
+import { weeklyIssues } from "@/lib/newsletter/stories";
 import { weekRange } from "@/lib/newsletter/render";
 
 export const revalidate = 3600;
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function WeeklyIndex() {
-  const issues = await sentWeeklyIssues().catch(() => []);
+  const issues = await weeklyIssues().catch(() => []);
   return (
     <>
       <Header active="weekly" />

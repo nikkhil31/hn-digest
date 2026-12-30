@@ -124,7 +124,8 @@ export const newsletterIssues = pgTable("newsletter_issues", {
   issueDate: text("issue_date").notNull(), // YYYY-MM-DD, UTC
   storyIds: jsonb("story_ids").$type<number[]>().notNull().default([]),
   resendBroadcastId: text("resend_broadcast_id"),
-  status: text("status", { enum: ["claimed", "sent", "skipped", "failed"] }).notNull().default("claimed"),
+  // published: a weekly issue that is on the site but had no readers to mail
+  status: text("status", { enum: ["claimed", "sent", "published", "skipped", "failed"] }).notNull().default("claimed"),
   note: text("note"),
   sentAt: timestamp("sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
