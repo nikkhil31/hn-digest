@@ -47,14 +47,17 @@ export async function storiesByIds(ids: number[]): Promise<IssueStory[]> {
   return ids.flatMap((id) => by.get(id) ?? []);
 }
 
+/** A weekly issue has a page once it was emailed, or published without readers. */
+const onSite = inArray(newsletterIssues.status, ["sent", "published"]);
+
 export async function weeklyIssue(date: string) {
   const [r] = await db().select().from(newsletterIssues)
-    .where(and(eq(newsletterIssues.kind, "weekly" satisfies Frequency), eq(newsletterIssues.issueDate, date), eq(newsletterIssues.status, "sent"))).limit(1);
+    .where(and(eq(newsletterIssues.kind, "weekly" satisfies Frequency), eq(newsletterIssues.issueDate, date), onSite)).limit(1);
   return r ?? null;
 }
 
-export async function sentWeeklyIssues(limit = 500) {
+export async function weeklyIssues(limit = 500) {
   return db().select({ date: newsletterIssues.issueDate, sentAt: newsletterIssues.sentAt }).from(newsletterIssues)
-    .where(and(eq(newsletterIssues.kind, "weekly"), eq(newsletterIssues.status, "sent")))
+    .where(and(eq(newsletterIssues.kind, "weekly"), onSite))
     .orderBy(desc(newsletterIssues.issueDate)).limit(limit);
 }

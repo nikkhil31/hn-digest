@@ -5,7 +5,7 @@ import { Header } from "@/components/Header";
 import { KeyPoints } from "@/components/KeyPoints";
 import { SubscribeForm } from "@/components/SubscribeForm";
 import { weekRange } from "@/lib/newsletter/render";
-import { sentWeeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
+import { weeklyIssues, storiesByIds, weeklyIssue } from "@/lib/newsletter/stories";
 import { storyPath, FEED_TYPES } from "@/lib/site";
 
 export const revalidate = 86400;
@@ -33,7 +33,7 @@ export default async function WeeklyPage({ params }: { params: Promise<{ date: s
   const d = await load(date);
   if (!d) notFound();
   // neighbours are extra: a failure here must not take the issue page down
-  const dates = (await sentWeeklyIssues().catch(() => [])).map((i) => i.date).sort();
+  const dates = (await weeklyIssues().catch(() => [])).map((i) => i.date).sort();
   const at = dates.indexOf(date);
   const prev = at > 0 ? dates[at - 1] : null, next = at >= 0 && at < dates.length - 1 ? dates[at + 1] : null;
   return (
